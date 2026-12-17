@@ -92,7 +92,7 @@ tracing their scenario on my side found real causes, fixed:
   re-creating it, the path QA suspected in a one-off Rapier panic.
 - In QA's toss scenario the catcher waits at about (-4.5, 7.4), on top of the wooden spoon and near the sugar cubes. In
   my runs of it (with a release log added), every remaining miss was Blue already holding the spoon or a sugar cube when
-  the pass arrived (a cook with full hands can't catch). Their scenario: 5 of 7 with the final build, the 2 misses both
+  the pass arrived (a cook with full hands can't catch). Their scenario: 4 of 6 with the final build, the 2 misses both
   that case.
 - Regression: `test/mess.mjs`, toss, lift pass; QA's `qa02-onetake.cjs` 1 of 1 (215 s, all six steps, 0 errors).
 
