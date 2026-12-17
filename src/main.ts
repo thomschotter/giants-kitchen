@@ -12,6 +12,7 @@ import { tryGrab, grabForces } from './interact/grab';
 import { stepToss, tossLog } from './interact/toss';
 import { buildLift, stepLift, liftState } from './stations/lift';
 import { initMess, stepMess, messState } from './world/mess';
+import { initReactions, reactionLog } from './world/reactions';
 import { initHints, updateHints, hintState } from './ui/hints';
 import { initInput, updateTargets, onFirstTouch, fingerCount } from './input/touch';
 import { updateParticles, puff } from './fx/particles';
@@ -53,6 +54,7 @@ setResizeHook(resize);
 resize();
 initInput(renderer.domElement);
 initHints();
+initReactions();
 setFingersDown(() => fingerCount() > 0);
 onFirstTouch(() => setTimeout(() => giant.react('eager'), 300));
 
@@ -209,7 +211,7 @@ initOverlay(() => { started = true; showOrder(); });
     serving: recipeDebug.recipe.serving,
   }),
   chop: chopDebug, toasterDebug, PLATE, makeSlice, setToast, slices,
-  mess: messState, tosses: () => tossLog.slice(), lift: liftState, hints: hintState,
+  mess: messState, tosses: () => tossLog.slice(), lift: liftState, hints: hintState, giantLog: () => reactionLog.slice(),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
 };
 // keep the live getters (a spread copies their value once)

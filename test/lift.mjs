@@ -27,5 +27,6 @@ console.log('blue off', JSON.stringify(await L()), JSON.stringify(await C()));
 const fin = await L(), tl = await t.page.evaluate(() => __gk.tosses());
 const ok = fin.rides >= 1 && tl.some(x => x.prop === 'parsley') && fin.y < 0.3 && !fin.held;
 console.log(ok ? 'PASS' : 'FAIL', 'rides', fin.rides, 'parsley tossed', tl.some(x => x.prop === 'parsley'), 'lift back down', fin.y);
+console.log('giant', JSON.stringify(await t.page.evaluate(() => __gk.giantLog())));
 console.log('errors', t.errors().slice(0, 3), t.errors().length);
 await t.browser.close();

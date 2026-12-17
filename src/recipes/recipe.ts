@@ -11,6 +11,7 @@ import { slices, coverage, dropSlice, TOAST, SliceData } from '../stations/slice
 import { plate, plateContents } from '../stations/plate';
 import { messRating, resetMessStats } from '../world/mess';
 import { save, persist } from '../save/storage';
+import { connectReactions, resetReactions, logVerdict } from '../world/reactions';
 import { ICON } from './icons';
 
 // The Giant Breakfast recipe: the giant's order, the picture card that ticks itself off,
@@ -49,6 +50,7 @@ function buildUI() {
   }
   document.body.appendChild(strip);
   say = document.createElement('div'); say.id = 'say'; say.className = 'gone'; document.body.appendChild(say);
+  connectReactions(speak, () => recipe.serving);
   summary = document.createElement('div'); summary.id = 'summary'; summary.className = 'screen gone'; summary.setAttribute('role', 'dialog');
   document.body.appendChild(summary);
   summary.addEventListener('pointerdown', e => e.stopPropagation());
@@ -150,14 +152,20 @@ function updateFly(dt: number) {
   }
 }
 
-interface Contents { egg?: string; toast?: string; butter: number; extras: string[]; utensils: string[] }
+interface Contents { egg?: string; toast?: string; butter: number; extras: string[]; utensils: string[]; eggOnToast: boolean }
 function describe(items: Prop[]): Contents {
-  const c: Contents = { butter: 0, extras: [], utensils: [] };
+  const c: Contents = { butter: 0, extras: [], utensils: [], eggOnToast: false };
   for (const p of items) {
     if (p.def.name === 'fried egg') c.egg ??= p.def.data?.stage;
     else if (p.def.data?.slice) { const d = p.def.data as SliceData; if (!c.toast || d.toast > TOAST.indexOf(c.toast as any)) c.toast = TOAST[d.toast]; c.butter = Math.max(c.butter, coverage(p)); }
     else if (p.def.kind === 'utensil') c.utensils.push(p.def.name);
     else c.extras.push(p.def.name);
+  }
+  // egg on toast, or egg and toast side by side?
+  const fe = items.find(p => p.def.name === 'fried egg');
+  if (fe) {
+    const e = fe.body.translation();
+    c.eggOnToast = items.some(p => { if (!p.def.data?.slice) return false; const t = p.body.translation(); return Math.hypot(e.x - t.x, e.z - t.z) < 1.5 && e.y > t.y + 0.1; });
   }
   return c;
 }
@@ -173,12 +181,17 @@ function verdict(c: Contents) {
   };
   if (c.egg) lines.push(eggLine[c.egg]); else lines.push('Breakfast without the egg? Bold.');
   if (c.toast) lines.push(toastLine[c.toast] + (c.butter >= 0.7 ? ' Buttered right to the edges!' : c.butter >= 0.33 ? ' With a lick of butter.' : ''));
-  if (c.extras.includes('strawberry')) lines.push('A strawberry on the side! Fancy.');
+  if (c.egg && c.toast) lines.push(c.eggOnToast ? 'Egg on toast! A classic.' : 'Egg and toast side by side. Very orderly.');
+  const garnish = c.extras.filter(e => e === 'parsley' || e === 'cherry tomato');
+  if (garnish.length === 2) lines.push('Parsley AND a cherry tomato? Now that is presentation!');
+  else if (garnish.length) lines.push(garnish[0] === 'parsley' ? 'A sprig of parsley on top. So elegant!' : 'A cherry tomato garnish! How fancy.');
+  if (garnish.length) { /* the garnish line already praised the extras */ }
+  else if (c.extras.includes('strawberry')) lines.push('A strawberry on the side! Fancy.');
   else if (c.extras.includes('sugar')) lines.push('Is that... a sugar cube? Delightful.');
   else if (c.extras.includes('butter')) lines.push('A whole pat of butter. Generous!');
   if (c.utensils.length) lines.push(`Was the ${c.utensils[0]} supposed to be part of it? I'll give it back.`);
   const mood = c.egg === 'perfect' && c.toast === 'golden' ? 'yum' : c.egg === 'burnt' || c.toast === 'burnt' ? 'cough' : c.egg === 'raw' ? 'meh' : 'yum';
-  return { lines: lines.slice(0, 3), mood };
+  return { lines: lines.slice(0, 4), mood: garnish.length ? 'yum' : mood };
 }
 function title(c: Contents) {
   const s = recipe.stats;
@@ -187,6 +200,7 @@ function title(c: Contents) {
   if (s.launches >= 2) return 'Professional Improvisers';
   if (s.dropped >= 5) return 'A Recipe for Disaster';
   if (c.egg === 'burnt' || c.toast === 'burnt') return 'Surprisingly Edible';
+  if (c.extras.includes('parsley') || c.extras.includes('cherry tomato')) return 'Garnish Royalty';
   if (c.utensils.length || c.extras.length >= 2) return 'Culinary Architects';
   if (s.teamCarries >= 2) return 'Batter Together';
   return 'Certified Tiny Chefs';
@@ -195,6 +209,7 @@ function title(c: Contents) {
 function afterEat(items: Prop[], c: Contents) {
   const v = verdict(c);
   giant.react(v.mood); giant.lock = 3;
+  logVerdict(v.mood, v.lines);
   if (v.mood === 'yum') { emit('confetti'); sfx.fanfare(); }
   for (const k of cooks) k.celebrate = 1.6;
   stackPlate();
@@ -218,10 +233,12 @@ function afterEat(items: Prop[], c: Contents) {
   setTimeout(() => showSummary(t, mins), 3600);
 }
 
-function speak(lines: string[]) {
+let sayTimer = 0;
+function speak(lines: string[], ms = 3400) {
   say.innerHTML = lines.map(l => `<p>${l}</p>`).join('');
   say.classList.remove('gone');
-  setTimeout(() => say.classList.add('gone'), 3400);
+  clearTimeout(sayTimer);
+  sayTimer = window.setTimeout(() => say.classList.add('gone'), ms);
 }
 
 function showSummary(t: string, mins: number) {
@@ -244,7 +261,7 @@ function showSummary(t: string, mins: number) {
   (summary.querySelector('#again') as HTMLElement).addEventListener('click', () => { summary.classList.add('gone'); nextMeal(); });
 }
 function nextMeal() {
-  recipe.steps = fresh(); recipe.stats = freshStats(); resetMessStats(); recipe.serving = false; recipe.meal++; recipe.startedAt = performance.now();
+  recipe.steps = fresh(); recipe.stats = freshStats(); resetMessStats(); resetReactions(); recipe.serving = false; recipe.meal++; recipe.startedAt = performance.now();
   renderCard(); showOrder();
 }
 /** for automated tests */

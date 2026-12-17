@@ -92,7 +92,8 @@ function saltShaker(x: number, z: number, body: number, cap: number, label: numb
   const o = new THREE.Group(); const m = mesh(geo, MAT.gloss); m.position.y = -H / 2; o.add(m);
   return addProp({
     name, kind: 'utensil', object: o, mass: 5, material: 'ceramic',
-    shapes: [RAPIER.ColliderDesc.cylinder(H / 2, r * s + 0.05)], spawn: { x, y: H / 2 + 0.02, z }, friction: 0.7, restitution: 0.05, angularDamping: 0.6,
+    // a heavy base (half the mass sits in the bottom disc) so it stands steady until a cook really shoves it
+    shapes: [RAPIER.ColliderDesc.cylinder(H / 2, r * s + 0.05), RAPIER.ColliderDesc.cylinder(0.1, r * s + 0.05).setTranslation(0, -H / 2 + 0.1, 0)], spawn: { x, y: H / 2 + 0.02, z }, friction: 0.7, restitution: 0.05, angularDamping: 1.2,
     data: { shaker: true, spill: name === 'salt shaker' ? 0xffffff : 0x4a4440, top: H / 2 },
   });
 }
@@ -320,8 +321,8 @@ export function buildKitchen() {
   buildTable();
   decorTowel();
   decorCrumbs();
-  saltShaker(-1.3, 7.9, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
-  saltShaker(-0.1, 8.2, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
+  saltShaker(-9.4, 6.7, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
+  saltShaker(-10.6, 5.5, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
   makeSponge(-2.4, 5.2);
   const bowl = mixingBowl(10.8, 5.4);
   butterDish(0.5, 6.9);
