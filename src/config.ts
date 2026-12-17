@@ -4,9 +4,9 @@ export const CFG = {
   dt: 1 / 60,
 
   // tiny cooks
-  cookScale: 1.45,
+  cookScale: 1.9,
   cookMass: 1,
-  walk: 6.2,
+  walk: 6.8,
   accel: 55,
   airAccel: 8,
   hopMin: 0.35,          // smallest ledge worth hopping onto
@@ -29,7 +29,7 @@ export const CFG = {
   // camera
   camMinWidth: 15,       // never zoom closer than this many units across
   camMargin: 4.5,
-  camTilt: 0.42,       // a bit more tilt than the prototype (Tom's choice, 0.2)
+  camTilt: 0.42,         // mostly top-down, leaning a little so walls and people read as 3D
   camFov: 32,
   camSmooth: 2.2,
 

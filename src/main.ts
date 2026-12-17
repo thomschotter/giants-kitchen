@@ -1,222 +1,154 @@
 import * as THREE from 'three';
 import { CFG } from './config';
-import { initPhysics, world, RAPIER } from './physics/world';
-import { renderer, scene, trackFrame, quality, setResizeHook } from './render/renderer';
-import { camera, frameCamera, resizeCamera, setFingersDown, shakeCamera, shakeLog } from './render/camera';
-import { buildKitchen } from './world/kitchen';
-import { buildGiant, updateGiant, rescue, giant, HEAD } from './world/giant';
-import { buildBreakfast, stepBreakfast, postStepBreakfast, frameBreakfast, focusPoints, debugBreakfast, egg } from './world/breakfast';
-import { Cook, cooks } from './characters/cook';
-import { props } from './interact/props';
-import { tryGrab, grabForces } from './interact/grab';
-import { stepToss, tossLog } from './interact/toss';
-import { buildLift, stepLift, liftState } from './stations/lift';
-import { initMess, stepMess, messState } from './world/mess';
-import { initReactions, reactionLog } from './world/reactions';
-import { audioState } from './audio/sfx';
-import { initHints, updateHints, hintState } from './ui/hints';
-import { initInput, updateTargets, onFirstTouch, fingerCount } from './input/touch';
+import { initPhysics, world } from './physics/world';
+import { renderer, trackFrame, quality, setResizeHook } from './render/renderer';
 import { updateParticles, puff } from './fx/particles';
-import { updateDebris, kickDebris, debris } from './fx/debris';
-import { sfx } from './audio/sfx';
+import { updateDebris } from './fx/debris';
+import { sfx, audioState } from './audio/sfx';
 import { on } from './core/events';
 import { initOverlay } from './ui/overlay';
 import { save, persist } from './save/storage';
-import { initPads, stepPads } from './stations/pad';
-import { buildChopping, stepChopping, chopDebug } from './stations/chopping';
-import { buildToaster, stepToaster, toasterDebug } from './stations/toaster';
-import { buildPlate, PLATE, initPlateAssist } from './stations/plate';
-import { freshSlices, slices, stepSpreading, coverage, spread, TOAST, makeSlice, setToast } from './stations/slices';
-import { initRecipe, stepRecipe, showOrder, recipeDebug } from './recipes/recipe';
+import { buildRestaurant } from './game/build';
+import { Chef, chefs } from './game/chef';
+import { items, updateItems, slots, spawnItem } from './game/items';
+import { updateStations, fryState, grillStation, fountainStation, workables } from './game/stations';
+import { customers, updateCustomers, startShift, shift, spawn, SHIFT_LEN, PRICE } from './game/customers';
+import { initView, renderAll, kitchenCam, split, shake, shakeLog, regions } from './game/view';
+import { updateGames, games, gameLog, openGame } from './game/minigames';
+import { initInput, updateFingers, onFirstTouch, toScreen, actionLog, fingerState, hintFor, lastRelease } from './game/input';
+import { iconURL } from './game/icons';
+import { ROOM } from './game/layout';
 
 await initPhysics();
 
-// ---------------------------------------------------------------- build the world
+// ---------------------------------------------------------------- build
 document.body.prepend(renderer.domElement);
-initPads();
-buildKitchen();
-buildGiant();
-buildPlate(); initPlateAssist(); initMess();
-buildBreakfast();
-buildChopping();
-buildToaster();
-buildLift();
-initRecipe();
-cooks.push(new Cook(0, { body: 0xd8483a, hat: 0xe8604c, mark: 'dot' }, 0xff6a4d, 1.0, { x: 2.2, z: 4.4 }));
-cooks.push(new Cook(1, { body: 0x3d6fd6, hat: 0x5487ea, mark: 'stripe' }, 0x4d9bff, 1.22, { x: 2.2, z: -4.4 }));
-const [RED, BLUE] = cooks;
+buildRestaurant();
+chefs.push(new Chef(0, { body: 0xd8483a, hat: 0xe8604c, mark: 'dot' }, 0xff6a4d, 1.0, -2, 4.2));
+chefs.push(new Chef(1, { body: 0x3d6fd6, hat: 0x5487ea, mark: 'stripe' }, 0x4d9bff, 1.22, 2, -4.2));
+const [RED, BLUE] = chefs;
 
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  resizeCamera(innerWidth, innerHeight);
-}
+function resize() { renderer.setSize(innerWidth, innerHeight); }
 addEventListener('resize', resize);
 setResizeHook(resize);
 resize();
+initView();
 initInput(renderer.domElement);
-initHints();
-initReactions();
-setFingersDown(() => fingerCount() > 0);
-onFirstTouch(() => setTimeout(() => giant.react('eager'), 300));
 
-// ---------------------------------------------------------------- world events
-on('table:thump', () => {
-  shakeCamera(0.35);
-  for (const c of cooks) if (c.grounded) c.body.applyImpulse({ x: 0, y: 4.5, z: 0 }, true);
-  for (const p of props) if (p.alive) p.body.applyImpulse({ x: 0, y: Math.min(p.mass, 8) * 3, z: 0 }, true);
-  kickDebris(0.04);
-});
-on('confetti', () => {
-  const cols = [0xff6a4d, 0x4d9bff, 0xffd23a, 0x7cd36a, 0xff9ad5];
-  for (let i = 0; i < 40; i++) puff(HEAD.x + 4.5, 3.5, (Math.random() - 0.5) * 8, { n: 1, color: cols[i % 5], size: 0.16, spread: 3, up: 5, life: 1.8, grav: -6, drag: 0.8 });
-});
-on('prop:break', ({ prop }) => { shakeCamera(0.18); if (prop === egg) { save.progress.eggsCracked++; persist(); } });
-// small jolts for big moments only, so the camera never feels busy
-on('cook:land', ({ fall }) => { if (fall > 12) shakeCamera(Math.min(0.25, fall * 0.012)); });
-on('prop:impact', ({ prop, dv }) => { if (prop.mass >= 4 && dv > 7) shakeCamera(Math.min(0.2, prop.mass * dv * 0.003)); });
+// ---------------------------------------------------------------- events
+on('customer:served', ({ mood }) => { for (const c of chefs) if (!c.busy) c.celebrate = mood === 'grumpy' ? 0 : 0.8; });
+on('burger:made', () => shake(0.08));
+on('catch', ({ by }) => { by.celebrate = 0.5; });
+on('shift:done', () => showSummary());
+on('shift:closing', () => { sfx.ding(); });
 
 // ---------------------------------------------------------------- simulation
-let bumpCD = 0;
 function step(dt: number) {
-  for (const c of cooks) { const t = c.body.translation(); c.prev = { p: new THREE.Vector3(t.x, t.y, t.z) }; }
-  for (const p of props) if (p.alive) { const t = p.body.translation(), r = p.body.rotation(); p.prev = { p: new THREE.Vector3(t.x, t.y, t.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w) }; }
-  stepBreakfast(dt);
-  stepPads(dt);
-  stepChopping(dt);
-  stepToaster(dt);
-  for (const c of cooks) {
-    if (!c.rescuing && c.pos.y < CFG.fallY) rescue(c);
-    c.step(dt);
-  }
-  for (const c of cooks) tryGrab(c, dt);
-  grabForces(dt);
-  stepToss(dt);
-  stepLift(dt);
-  stepMess(dt);
-  sanitizeBodies();
+  for (const c of chefs) c.step(dt);
   world.step();
-  postStepBreakfast();
-  stepSpreading(dt);
-  for (const p of props) p.check(dt);
-  // cooks running into each other bounce apart with a boing
-  bumpCD -= dt;
-  if (!RED.rescuing && !BLUE.rescuing && bumpCD <= 0) {
-    const a = RED.pos, b = BLUE.pos, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-    if (d < 0.66 * CFG.cookScale * 1.08 && Math.abs(a.y - b.y) < 1) {
-      const va = RED.body.linvel(), vb = BLUE.body.linvel();
-      if (((va.x - vb.x) * dx + (va.z - vb.z) * dz) / (d || 1) > 3.2) {
-        bumpCD = 0.5;
-        for (const [c, sg] of [[RED, -1], [BLUE, 1]] as [Cook, number][]) { if (c.grab) continue; c.body.applyImpulse({ x: sg * dx / d * 3.2, y: 4, z: sg * dz / d * 3.2 }, true); c.tumble = 0.45; }
-        sfx.boing();
-        puff((a.x + b.x) / 2, a.y + 0.6, (a.z + b.z) / 2, { n: 6, color: 0xfff2a8, size: 0.1, up: 1.5 });
-      }
-    }
+  // cooks bumping into each other bounce apart a little
+  const a = RED.pos, b = BLUE.pos, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+  if (d < 0.95 && RED.bumpT <= 0) {
+    RED.bumpT = 0.6; sfx.boing();
+    puff((a.x + b.x) / 2, 1.2, (a.z + b.z) / 2, { n: 6, color: 0xfff2a8, size: 0.1, up: 1.5 });
   }
-}
-
-/** a NaN velocity or position poisons the physics engine for good; catch it first and put the body somewhere sane */
-const fin = (v: { x: number; y: number; z: number }) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
-function sanitizeBodies() {
-  world.bodies.forEach(b => {
-    if (!b.isDynamic()) return;
-    const t = b.translation(), v = b.linvel(), w = b.angvel();
-    if (fin(t) && fin(v) && fin(w)) return;
-    console.warn('[gk] non-finite body state reset', (b.userData as any)?.prop?.def?.name ?? ((b.userData as any)?.cook ? 'cook' : 'debris'));
-    b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false);
-    if (!fin(t)) b.setTranslation({ x: 2, y: 3, z: 0 }, true);
-  });
-}
-// last resort: if the physics engine ever stops answering, tidy up by reloading (progress and settings are kept)
-let crashed = false;
-function physicsCrashed(e: unknown) {
-  if (crashed) return; crashed = true;
-  console.error('[gk] physics crashed, reloading', e);
-  const d = document.getElementById('load');
-  if (d) { d.textContent = 'Tidying up the kitchen…'; d.style.display = ''; }
-  setTimeout(() => location.reload(), 600);
+  RED.bumpT = Math.max(0, RED.bumpT - dt);
 }
 
 // ---------------------------------------------------------------- frame loop
-let acc = 0, last = performance.now(), time = 0, chantT = 0, chantI = 0, started = false, skip = false;
-const focus: THREE.Vector3[] = [];
+let acc = 0, last = performance.now(), time = 0, started = false, skip = false, hudT = 0;
 const fpsEl = /fps/.test(location.search + location.hash) ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
-let fpsT = 0;
+const hud = document.getElementById('hud')!, hudCoins = document.getElementById('hud-coins')!, hudSun = document.getElementById('hud-sun')!;
 function frame(now: number) {
-  if (crashed) return;
   requestAnimationFrame(frame);
   const rawMs = now - last;
-  // steady 30 fps fallback: draw every other frame
   if (quality.cap30) { skip = !skip; if (skip) return; }
   const dt = Math.max(0, Math.min(0.1, rawMs / 1000)); last = now;
   trackFrame(rawMs, now);
-  time += dt;
-  acc += dt;
+  time += dt; acc += dt;
+  updateFingers();
   let n = 0;
-  updateTargets();
-  try { while (acc >= CFG.dt && n < 4) { step(CFG.dt); acc -= CFG.dt; n++; } } catch (e) { physicsCrashed(e); return; }
+  while (acc >= CFG.dt && n < 4) { step(CFG.dt); acc -= CFG.dt; n++; }
   if (n === 4) acc = 0;
   const a = acc / CFG.dt;
-  for (const p of props) {
-    if (!p.alive) continue;
-    const t = p.body.translation(), r = p.body.rotation();
-    if (p.prev) { p.object.position.set(p.prev.p.x + (t.x - p.prev.p.x) * a, p.prev.p.y + (t.y - p.prev.p.y) * a, p.prev.p.z + (t.z - p.prev.p.z) * a); p.object.quaternion.copy(p.prev.q).slerp(new THREE.Quaternion(r.x, r.y, r.z, r.w), a); }
-    else { p.object.position.set(t.x, t.y, t.z); p.object.quaternion.set(r.x, r.y, r.z, r.w); }
-  }
-  for (const c of cooks) c.render(dt, a, time);
-  // marching chant while carrying something together
-  chantT -= dt;
-  for (const p of props) if (p.alive && p.grabbers.size === 2) {
-    const v = p.body.linvel();
-    if (Math.hypot(v.x, v.z) > 1 && chantT <= 0) { chantT = 0.32; chantI ^= 1; sfx.hup(cooks[chantI].pitch); }
-  }
-  frameBreakfast(dt);
-  stepRecipe(dt);
-  const look = cooks[Math.floor(time / 3) % 2].parts.root.position;
-  updateGiant(dt, look);
+  for (const c of chefs) { c.render(dt, a, time); c.showHint(hintFor(c), time); }
+  updateItems(dt);
+  updateStations(dt, time);
+  if (started) updateCustomers(dt, time);
+  updateGames(dt, time);
   updateDebris(dt);
   updateParticles(dt);
-  updateHints(dt, time);
-  // camera: frame both cooks, anything they carry, and whatever is cooking
-  focus.length = 0;
-  if (started) {
-    for (const c of cooks) focus.push(c.parts.root.position.clone());
-    for (const p of props) if (p.alive && p.grabbers.size) focus.push(p.object.position.clone());
-    focusPoints(focus);
-    for (const s of freshSlices()) { const t = s.body.translation(); focus.push(new THREE.Vector3(t.x, 0, t.z)); }   // new slices and popped toast stay in view
+  const R = renderAll(dt);
+  // the HUD sits on the dining-hall edge of the restaurant view
+  hud.style.top = `${R.kitchen.y + R.kitchen.h / 2}px`;
+  hud.style.opacity = R.kitchen.h > 120 ? '1' : '0';
+  if ((hudT += dt) > 0.25) {
+    hudT = 0;
+    hudCoins.textContent = String(shift.coins + shift.tips);
+    const k = Math.min(1, shift.t / SHIFT_LEN);
+    hudSun.style.setProperty('--k', String(k));
+    hudSun.title = shift.closed ? 'Closing time' : `${Math.ceil((SHIFT_LEN - shift.t) / 60)} min left`;
   }
-  frameCamera(focus, dt);
-  renderer.render(scene, camera);
-  if (fpsEl && (fpsT += dt) > 0.5) { fpsT = 0; fpsEl.textContent = `${quality.fps.toFixed(0)} fps · ${quality.ratio.toFixed(2)}x${quality.cap30 ? ' · 30 cap' : ''}`; }
+  if (fpsEl) fpsEl.textContent = `${quality.fps.toFixed(0)} fps · ${quality.ratio.toFixed(2)}x${quality.cap30 ? ' · 30 cap' : ''}`;
 }
-frameCamera([], 0, true);
 requestAnimationFrame(frame);
-initOverlay(() => { started = true; showOrder(); });
+initOverlay(() => { started = true; startShift(); });
 
-// test hook (used by the automated browser tests)
+// ---------------------------------------------------------------- end of shift
+function showSummary() {
+  const el = document.getElementById('summary')!;
+  const total = shift.coins + shift.tips;
+  save.progress.shifts++; save.progress.served += shift.served; save.progress.coins += total;
+  const best = total > save.progress.bestShift; if (best) save.progress.bestShift = total;
+  persist();
+  const race = shift.best ? { elf: 'an elf', dwarf: 'a dwarf', orc: 'an orc' }[shift.best.race] : null;
+  el.querySelector('.sum-body')!.innerHTML = `
+    <h2>Closing time!</h2>
+    <p class="sub">${shift.served} customer${shift.served === 1 ? '' : 's'} fed tonight</p>
+    <div class="stats">
+      <div class="stat"><b>${shift.coins}</b>for food</div>
+      <div class="stat"><b>${shift.tips}</b>in tips</div>
+      <div class="stat"><b>${shift.moods.happy}</b>beaming</div>
+      <div class="stat"><b>${shift.moods.ok + shift.moods.grumpy}</b>a bit hungry</div>
+    </div>
+    ${race ? `<p class="mess">Happiest moment: ${race} at the ${shift.best!.where === 'drive' ? 'drive-thru' : 'counter'}, served in ${Math.round(shift.best!.wait)} seconds.</p>` : ''}
+    ${best ? '<p class="mess"><b>Your best night yet!</b></p>' : ''}
+    <button class="done" id="again">Open up again</button>`;
+  el.classList.remove('gone');
+  sfx.fanfare();
+  document.getElementById('again')!.addEventListener('click', () => location.reload());
+}
+
+// ---------------------------------------------------------------- test hook (automated browser tests)
+const info = (it: (typeof items)[number]) => ({ id: it.id, kind: it.kind, state: it.state, slot: it.slot?.id ?? null, holder: it.holder?.i ?? null, q: +it.q.toFixed(2), x: +it.obj.position.x.toFixed(2), z: +it.obj.position.z.toFixed(2) });
 (window as any).__gk = {
-  cooks, props, egg: () => egg, giant, world, quality, debris, ...debugBreakfast, camera,
-  started: () => { started = true; },
-  toScreen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
-  recipe: recipeDebug, RAPIER, on,
-  /** station states for the QA checks */
-  stations: () => ({
-    recipe: { ...recipeDebug.recipe.steps },
-    chopping: { state: chopDebug.chop.state, slicesCut: chopDebug.chop.slices, loafLength: +chopDebug.chop.loafLength.toFixed(2), loafX: chopDebug.loaf?.alive ? +chopDebug.loaf.body.translation().x.toFixed(2) : null, bladeX: chopDebug.KX },
-    toaster: { state: toasterDebug.toaster.state, t: +toasterDebug.toaster.t.toFixed(2), rounds: toasterDebug.toaster.rounds },
-    slices: slices.filter(s => s.alive).map(s => { const t = s.body.translation(); return { toast: TOAST[(s.def.data as any).toast], butter: +coverage(s).toFixed(2), x: +t.x.toFixed(2), y: +t.y.toFixed(2), z: +t.z.toFixed(2), held: s.grabbers.size }; }),
-    butterLeft: spread.butterLeft,
-    pan: { on: debugBreakfast.fry.on, t: +debugBreakfast.fry.t.toFixed(1), stage: debugBreakfast.fry.on ? debugBreakfast.fryStage() : null },
-    plate: recipeDebug.plateContents(),
-    serving: recipeDebug.recipe.serving,
+  chefs, items, slots, customers, shift, games, world, quality, kitchenCam, split, PRICE,
+  started: () => started,
+  toScreen,
+  regions,
+  /** where everything is */
+  state: () => ({
+    t: +shift.t.toFixed(1), coins: shift.coins, tips: shift.tips, served: shift.served, done: shift.done,
+    cooks: chefs.map(c => ({ i: c.i, x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), held: c.held?.kind ?? null, busy: c.busy, ctrl: c.ctrl })),
+    items: items.map(info),
+    customers: customers.map(c => ({ id: c.id, race: c.race, where: c.where, spot: c.spot, state: c.state, order: c.order, need: c.need, wait: +c.wait.toFixed(1), mood: c.mood })),
+    split: { red: +split.red.toFixed(2), blue: +split.blue.toFixed(2) },
+    games: { red: games.red ? games.red.station.game : null, blue: games.blue ? games.blue.station.game : null },
+    grill: grillStation.slot.items.map(i => i.kind), fountain: fountainStation.slot.items.map(i => i.kind), fryer: fryState(),
   }),
-  chop: chopDebug, toasterDebug, PLATE, makeSlice, setToast, slices,
-  mess: messState, tosses: () => tossLog.slice(), lift: liftState, hints: hintState, giantLog: () => reactionLog.slice(),
+  fingers: fingerState,
+  release: () => lastRelease,
+  hints: () => chefs.map(c => c.hint.visible ? { x: +c.hint.position.x.toFixed(2), z: +c.hint.position.z.toFixed(2) } : null),
+  actions: () => actionLog.slice(),
+  gameLog: () => gameLog.slice(),
+  /** test setup helpers */
+  spawn, spawnItem, openGame: (i: number, id: string) => openGame(chefs[i], workables.find(w => w.id === id)!),
+  setShiftTime: (t: number) => { shift.t = t; },
   perf: () => ({ fps: +quality.fps.toFixed(1), pixelRatio: quality.ratio, shadowSize: quality.shadowSize, cap30: quality.cap30,
     tier: quality.cap30 ? 'low (30 fps cap)' : quality.shadowSize < 2048 ? 'medium (smaller shadows)' : quality.ratio < quality.maxRatio ? 'high (reduced resolution)' : 'full' }),
   audio: audioState,
   shakes: () => shakeLog.slice(),
-  anims: () => cooks.map(c => ({ now: c.anim, log: c.animLog.slice() })),
+  anims: () => chefs.map(c => ({ now: c.anim, log: c.animLog.slice() })),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
+  icon: iconURL, ROOM, THREE,
 };
-// keep the live getters (a spread copies their value once)
-Object.defineProperties((window as any).__gk, Object.getOwnPropertyDescriptors(debugBreakfast));

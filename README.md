@@ -1,11 +1,13 @@
-# Giant's Kitchen
+# Dragon's Drive-Thru
 
-Tiny cooks. Enormous problems. A 3D voxel physics co-op game for two people sharing one tablet.
-You each drag your own little cook around a giant's breakfast table, team up to carry ingredients
-far too big for one of you, and cook the giant a proper breakfast: slice the bread, toast it, butter it,
-fling an egg into the pan with a giant spoon, flip it onto the plate and ring the bell to serve.
+A cozy co-op cooking game for two people sharing one tablet (working title). Run a fantasy fast-food joint at night:
+a sleepy little dragon heats the grill, a cauldron does the frying and potions come from a magic fountain. Elves,
+dwarves and orcs queue at the front counter, and carts pulled by friendly lizards roll up to the drive-thru window.
+When a cook works the grill or the fountain, that player's half of the tablet turns into a close-up minigame while
+the other player keeps the kitchen going.
 
-Current version: **0.3, Cooperative Kitchen** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+Current version: **0.1, first playable** (see [DEVELOPMENT.md](DEVELOPMENT.md) and the design brief in
+[DESIGN.md](DESIGN.md)). This project started as *Giant's Kitchen*; that game is kept on the `v0.4-dev` branch.
 
 ## Install
 
@@ -28,52 +30,32 @@ npm install
 
 ## How to play
 
-Hold the tablet flat, landscape, one player on each long side. **Red** sits on the near side, **Blue** on the far side.
+Lay the tablet flat, landscape, one player on each long side. **Red** sits on the near side, **Blue** on the far side.
 
-- **Move**: put a finger on the table and drag. Your cook walks to your finger. Both players can drag at the same time.
-- **Grab**: drag onto an ingredient and let your finger rest on it. Your cook grabs it. Lift your finger to let go.
-- **Carry together**: heavy things (the egg, the bread) need both cooks holding on. Walk together, they follow.
-- **Hop up**: drag onto something low (the spoon handle, the bell, a bowl rim) and your cook hops onto it.
-- **Machines**: every machine is worked by hopping on its lever. Drag onto the lever top and your cook hops on.
-- **Hints**: while your finger is down, a ring in your colour closes around the thing your cook will pick up (keep the
-  finger still until it closes), and an arrow bobs over a lever your cook will hop onto.
-- **Toss**: holding something light (butter, a slice, a garnish, the sponge), flick your finger off the glass. It
-  flies the way you flicked. Flick roughly toward the other cook and it is passed to them: if their finger is down,
-  they catch it.
-- **The garnish lift**: one cook stands on the brass pad and stays there; the lift beside the tall shelf rises. The
-  other cook rides it up, picks up the parsley or the cherry tomato and tosses it down. Step off the pad and the lift
-  comes back down. Garnish on the plate makes the giant very happy.
-- **Mess**: splatted egg leaves yellow footprints, butter carried over the bare table leaves a slippery trail, and a
-  salt or pepper shaker you run into or drag topples and spills. Push or carry the sponge over a mess to clean it. Mess is never a penalty: the summary card
-  just gives the kitchen a mess rating.
-- **The giant watches**: he cheers catches, giggles at slips, thanks you for tidying, and comments on the plate
-  (egg on toast or side by side, garnish, toast colour, butter).
-
-### The Giant Breakfast
-
-The recipe strip on the left shows the six steps; each one ticks when it happens.
-
-1. **Crack an egg**: two cooks carry the egg to the big spoon and let go; it rolls into the bowl. One cook hops on
-   the spoon handle (away from the pivot) and the egg flies into the pan.
-2. **Slice bread**: push the loaf along the bread board until its end sticks out under the knife, then hop on the
-   knife lever. Keep clear of the blade. The slice flips off onto the table in front of the board.
-3. **Toast it**: carry the slice to the toaster and let go anywhere near it; it slides in. Hop on the toaster lever.
-   It pops out after a few seconds. Toast it again for darker toast.
-4. **Butter it**: one cook carries the butter from its dish and drags it back and forth across the toast. The cook
-   climbs onto the toast if needed. Warm toast melts butter that is left on it.
-5. **Plate it**: when the egg looks done, hop on the pan-handle pad and the egg flips onto the plate. Carry the toast
-   to the plate too.
-   For extra praise, fetch a garnish with the lift and put it on the plate as well.
-6. **Serve**: hop on the bell. The giant eats, tells you what he thought, and a summary card appears. Press
-   "Cook another breakfast" to go again. There is no timer and no failing: any breakfast gets a reaction.
-- Fall off the table? The giant's hand puts you back. Lost or broken ingredients come back on their own.
+- **Move**: put a finger down and drag. Your cook walks to your finger. Both players can drag at once.
+- **Pick up**: rest your finger on a crate, an item or a station. A ring in your colour shows what you'll pick up.
+- **Put down**: lift your finger. The thing you carry goes into the spot nearest your finger (the ring shows where).
+  Away from any spot it drops on the floor, and can be picked up again.
+- **Toss**: flick your finger off the glass while carrying something. Flick toward the other cook and it's a pass:
+  they catch it if their finger is down.
+- **Menu**:
+  - **Mana Fries**: a mana root (purple crate) into the green cauldron. Wait a few seconds, then pick up the fries.
+  - **Dragon Burger**: an ember patty (red crate) on the dragon grill opens the **grill flip** minigame: tap to wake
+    the dragon, tap to flip when the bar reaches the green zone, twice. Then put a moon bun (yellow crate) on the
+    middle table and the grilled patty on the bun.
+  - **Fizzy Potion**: an empty bottle (crate with bottles) at the blue fountain opens the **potion stir** minigame:
+    stir round and round with your finger until it fizzes.
+- **Serve**: put the food on the mat in front of the customer at the counter, or on the drive-thru window ledge.
+  Their bubble shows what they want and how patient they still are.
+- **Cozy rush**: patience only changes the tip. Nobody walks out and the night can't be lost. After about five
+  minutes the doors close; serve whoever is still waiting and the night's summary appears.
 
 ### Desktop controls (for testing)
 
-- **Mouse drag** moves the cook nearest the pointer (or the cook on that half of the screen).
-- **Shift held when you release** keeps that cook holding on ("sticky"), so you can then drag the other cook. Click that cook again (without Shift) to release it.
-- **Shift + drag** moves both cooks together, which lets one person test two-cook carrying.
-- Settings: the gear button top right (sound, music, zoom out, reduced motion, bold player rings). Reduced motion also turns off the camera jolts and the title animation. Settings and progress are saved in the browser's local storage.
+- Mouse drag moves the cook nearest the pointer; holding still picks up, releasing puts down. Click in a minigame half
+  to tap; drag in circles to stir.
+- Settings: the gear button top right (sound, music, reduced motion, bold player rings). Reduced motion turns off the
+  split-screen slide, the title animation and the camera jolt. Settings and progress are saved in the browser.
 - Add `?fps` to the URL for a frame-rate readout.
 
 ## Testing on a tablet
@@ -93,7 +75,7 @@ bars don't take up room.
 The game is a static site, so any static host works. The intended setup is Cloudflare Pages connected to this GitHub repository:
 
 1. Sign in at https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Pick the `giants-kitchen` repository.
+2. Pick the `giants-kitchen` repository (the repo keeps its old name for now).
 3. Build settings: Framework preset **None** (or Vite), build command `npm run build`, output directory `dist`.
    Environment variable `NODE_VERSION` = `20`.
 4. Save and deploy. Every push to `main` then publishes a new version at `https://<project>.pages.dev`,
@@ -103,45 +85,41 @@ The game is a static site, so any static host works. The intended setup is Cloud
 
 ```
 src/
-  main.ts            boot, fixed-step simulation loop, render loop, debug hook (window.__gk)
-  config.ts          every tuning number in one place (speeds, strength, camera, limits)
-  core/              small math helpers and an event bus
-  voxel/mesher.ts    greedy voxel mesher with per-vertex ambient occlusion
-  render/            three.js renderer, lights, dynamic resolution, the framing camera
-  physics/world.ts   Rapier world, collision groups, ray-cast and launch helpers
-  characters/        cook model (voxels) and cook controller (walk, hop, tumble, grab state)
-  interact/          props (any physics object that can be grabbed or broken) and grabbing forces
-  world/             the kitchen table and ingredients, the giant, the spoon, pan and bell
-  stations/          levers/pads, chopping board and knife, bread slices and butter, toaster, plate
-  recipes/           recipe steps, order card, serving and the end-of-meal summary, SVG icons
-  input/touch.ts     multi-touch / mouse: one finger drives one cook; a quick flick on release tosses
-  interact/toss.ts   tossing and catching (aimed at the partner when roughly pointed at them)
-  world/mess.ts      mess spots (egg, butter, salt, crumbs, footprints), slips, sponge cleaning, mess rating
-  world/reactions.ts the giant's reactions during play, with a history log
-  stations/lift.ts   the garnish lift (a cooperative lever) and the garnish
-  ui/hints.ts        targeting hints (grab ring, hop arrow)
-  fx/                voxel debris and particles, both capped
-  audio/sfx.ts       all sounds synthesised with WebAudio (no audio files)
-  audio/music.ts     the plucked-guitar music loop and kitchen ambience, also synthesised
-  save/storage.ts    settings and progress in localStorage
-  ui/overlay.ts      title screen, settings panel, portrait warning
-test/                headless Chrome scripts that drive the game with simulated multi-touch
+  main.ts            boot, fixed-step loop, end-of-night summary, test hook (window.__gk)
+  config.ts          tuning numbers (speeds, camera)
+  game/layout.ts     where everything stands in the restaurant
+  game/build.ts      the restaurant in voxels: floors, walls, counter, window, crates, grill, cauldron, fountain, lights
+  game/items.ts      carryable items, spots (slots) on worktops and stations, tossing arcs, items on the floor
+  game/stations.ts   crates, the grill and fountain (minigame stations), the cauldron fryer, the assembly table
+  game/customers.ts  customers, order bubbles, patience and tips, the shift clock, coins
+  game/folk.ts       elf, dwarf and orc models, the lizard cart
+  game/chef.ts       a cook: movement, carrying, animation
+  game/input.ts      multi-touch: fingers drive cooks or play minigames; pick up, put down, toss, hint rings
+  game/minigames.ts  grill flip and potion stir, each in its own little scene
+  game/view.ts       the dynamic split screen (viewports, sliding halves, dividers)
+  game/icons.ts      order icons drawn on canvas
+  characters/        the cook model (voxels)
+  voxel/mesher.ts    greedy voxel mesher with ambient occlusion
+  render/            renderer, lights, dynamic resolution
+  physics/world.ts   Rapier world and helpers
+  audio/             all sound and music synthesised with WebAudio (no audio files)
+  ui/overlay.ts      title screen and settings
+test/                headless Chrome scripts that play with simulated fingers
 ```
 
-Key ideas:
-
-- **Physics**: Rapier at a fixed 60 Hz step, rendering interpolates between steps. Cooks are rotation-locked capsules.
-  Grabbing is a strength-limited spring on a point of the object, so weight genuinely matters: one cook's strength
-  can't lift the egg, two can.
-- **Rendering**: every model is built from voxels in code and greedy-meshed with baked ambient occlusion, which keeps
-  draw calls around 80 and triangles around 55k for the whole table.
-- **All assets are procedural**: models, colours and sounds are generated in code. The only external asset is the
-  Fredoka font from Google Fonts (SIL Open Font License).
+- **Physics**: Rapier at a fixed 60 Hz step. Cooks are rotation-locked capsules; counters and stations are boxes.
+  Carried and placed items are not physics bodies (they snap to hands and spots); dropped ones are.
+- **Split screen**: one canvas, drawn in up to three viewports with scissoring. Minigame scenes have their own
+  camera; Blue's is rolled 180 degrees so it reads the right way up from the far side, and touches there are turned
+  the same way.
+- **All assets are procedural**: models, colours, icons, sounds and music are generated in code. The only external
+  asset is the Fredoka font from Google Fonts (SIL Open Font License).
 
 ## Performance
 
 - Target 60 fps on a recent iPad / mid-range Android tablet.
 - Dynamic quality: if frames run slow the game lowers the render resolution step by step, then the shadow-map size,
   and finally switches to a steady 30 fps rather than stuttering.
-- Debris is capped at 40 bodies and particles at 260; older pieces are recycled first.
+- Particles are capped at 260; older ones are recycled first. Items on the floor are the only small physics bodies.
+- With a split screen the restaurant and a minigame are drawn in the same frame (two passes).
 - Physics colliders are simple shapes (boxes, capsules, convex hulls), never the voxel meshes.

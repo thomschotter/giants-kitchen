@@ -1,12 +1,96 @@
-# Giant's Kitchen: development log
+# Dragon's Drive-Thru: development log
 
 ## Current version
+
+**0.1, first playable** (17 December 2026, branch `fantasy`). Tested in headless Chrome only.
+
+On 17 Dec 2026 Tom pivoted the project from *Giant's Kitchen* to a fantasy fast-food restaurant with drive-thru and
+front-counter orders, fantasy customers, magical cooking and split-screen minigames, keeping two-player co-op cooking
+on one tablet at the core. He approved the plan in [DESIGN.md](DESIGN.md) and chose **cozy rush**: patience only
+changes tips, nobody walks out and a night can't be lost. Giant's Kitchen 0.4 is kept on `v0.4-dev` (0.3 on `main`).
+There is no separate QA reviewer any more, so I test each version myself.
+
+## Implemented in 0.1
+
+- **Restaurant** (voxels, built in code): stone-flagged kitchen, plank dining hall with candle-lit tables, cobbled
+  drive-thru lane with a lamp post and a dragon sign, timber-and-plaster walls with night-blue windows, a low front
+  wall so nothing hides the cooks. Warm key light, cool window fill, two lantern lights, and glowing stations.
+- **Stations**: four ingredient crates (moon buns, ember patties, mana roots, empty bottles); the dragon grill with a
+  dozing dragon that snores smoke; the green cauldron fryer (a root becomes Mana Fries after 6 s); the potion fountain
+  with a floating crystal; the assembly table with three spots (a bun and a grilled patty become a Dragon Burger).
+- **Controls**: drag your cook; rest the finger to pick up or to work a station; lift to put down in the spot nearest
+  the finger; flick to toss (aimed passes to the partner, who catches with a finger down). A ring in the player's
+  colour shows what a rest would pick up, or where a lift would put the item.
+- **Customers**: elf, dwarf and orc, built from voxels. Walk-ins queue at three counter spots; one cart at a time,
+  pulled by a lizard, comes to the drive-thru window. Each shows a picture bubble with a patience ring and face.
+  First orders are single items (fries, then a burger), then one to three items.
+- **Cozy rush**: price per item plus a tip (3 if served in the first half of their patience, 1 in the next part, 0
+  after; plus up to 2 for how well it was made). Nobody leaves.
+- **Minigames in a dynamic split screen**: putting a raw patty on the grill or a bottle at the fountain (or resting
+  a finger there later) opens the minigame in that player's half. Red's half is the bottom, Blue's the top, turned to
+  face Blue. The restaurant squeezes into the rest; with both in minigames each half is a minigame. Halves slide
+  (instant with Reduced motion).
+  - **Grill flip**: tap to wake the dragon, tap to flip when the bar is in the green zone, twice. Early or late
+    still works; it only lowers the quality a little. Left too long, it flips itself.
+  - **Potion stir**: stir in circles (3.5 turns); the potion turns from blue to pink and fizzes.
+- **Night**: about five minutes, shown as a moon dial with the coin count on the dining-hall edge. Then the doors
+  close; when everyone is served, a summary card shows food money, tips, happy customers and the happiest moment.
+- **Kept from Giant's Kitchen**: cook models and animations (walk, carry, throw, catch, celebrate, idle fidgets,
+  hat spring), synthesised sounds and music, settings, dynamic resolution.
+- **Test hook** `window.__gk`: `state()`, `actions()`, `gameLog()`, `hints()`, `release()`, `anims()`, `perf()`,
+  `audio()`, `shakes()`, `info()`, plus setup helpers (`spawn`, `openGame`, `setShiftTime`).
+
+## Testing results (0.1)
+
+Headless Chrome (SwiftShader software rendering, about 5 to 15 fps) with simulated multi-touch over the Chrome
+DevTools Protocol. Not representative of a tablet.
+
+| Test | Result |
+| --- | --- |
+| Type check and production build | Pass |
+| `test/fries.mjs`: Red takes a root from the crate, walks round the table, drops it in the cauldron, waits, picks up the fries and serves the first customer | Pass (the first try failed because my script walked Red straight into the assembly table, which then took the root; the script now walks round it) |
+| `test/burger.mjs`: both players at once. Red grills a patty (minigame in the bottom half), Blue stirs a potion (top half); Red builds a burger; both serve | Pass: grill quality 0.9, potion 1.0, burger made, 2 customers served (counter and drive-thru), 0 errors |
+| `test/toss.mjs`: Red flicks a bun toward Blue, who catches it | Pass (flick sent with synthetic 16 ms timestamps; a live flick is too slow in headless Chrome) |
+| `test/shift.mjs`: the night closes and the summary appears | Pass |
+| Real tablet, real fingers, sound, frame rate | **Not tested** |
+
+## Known issues (0.1)
+
+- Seen from above, the cooks and customers are small and read mostly as hats and heads. The camera is the
+  top-down view with a slight lean from Giant's Kitchen; a closer or more tilted view would show them better but
+  favours one side of the table. Worth deciding with Tom after he has played it.
+- The summary card and the title face Red's side only.
+- Items left on the floor can be kicked around only by being picked up (cooks pass through them).
+- No way to leave a minigame early (each takes about 5 to 10 seconds).
+- Nothing throws an order away: a wrong item has to be put somewhere (the assembly table has three spots).
+- Bundle is about 2.8 MB (1 MB gzipped), mostly the physics engine.
+
+## Next steps
+
+1. Tom plays it on a tablet: camera distance, readability of the bubbles, how the split screen feels.
+2. More menu items and minigames, more races, upgrades between nights (to plan with Tom).
+
+## Technical decisions (Dragon's Drive-Thru)
+
+- **Snap-to-spot carrying** instead of Giant's Kitchen's physics carrying: at this scale food is small, and fast
+  food needs reliable, readable placement. Dropped items still have physics.
+- **Split screen with one canvas** and scissored viewports, so the restaurant keeps running under the minigame.
+- **Blue's minigame camera is rolled 180 degrees** rather than mirrored, so both players see the same picture the
+  right way up from their own side.
+- **The minigame opens when the raw patty or bottle is put down at the station**, so the most common flow needs no
+  extra gesture; resting a finger on the station also works (for food someone else put there).
+
+---
+
+## Giant's Kitchen (before the pivot)
+
+### Status when the project pivoted
 
 **0.4, Visual and Audio Polish** (in progress, December 2026, branch `v0.4-dev`). 0.3 was approved by QA on c2ad41b
 and merged into `main`. Tested in headless Chrome only.
 
 
-## Implemented in 0.4 (in progress)
+### Implemented in 0.4 (in progress)
 
 Goal from the brief: "the visual quality and game feel of a polished indie title". Branch `v0.4-dev`.
 
@@ -52,7 +136,7 @@ Goal from the brief: "the visual quality and game feel of a polished indie title
   team-carry, throw, catch, slip, hop, tumble, flung, celebrate, rescued).
 - `shakes()`: each camera jolt with its strength.
 
-## Testing results (0.4 so far)
+### Testing results (0.4 so far)
 
 Headless Chrome (SwiftShader software rendering, about 5–15 fps) with simulated multi-touch. Not representative of a
 tablet.
@@ -68,7 +152,7 @@ tablet.
 | Camera jolt on the knife chop, none with Reduced motion on | Pass (`shakes()`) |
 | Real tablet: frame rate with the two new lights, music balance, feel of the animations | **Not tested** |
 
-## Known issues (0.4 so far)
+### Known issues (0.4 so far)
 
 - Nobody has listened to the music or the new sounds on real speakers yet; the levels were set by reasoning
   about the existing sound effects, not by listening.
@@ -76,17 +160,17 @@ tablet.
 - From 0.3, still open: a cook can stay perched on the shelf corner; the near-left corner sits partly under the
   recipe strip on narrow screens.
 
-## Priorities
+### Priorities
 
 1. A real-tablet session (Tom): frame rate, music and sound balance, flick speed for tossing, hint visibility.
 2. Tom's answer on the camera (keep top-down with a tilt, or try three-quarter).
 3. QA review of 0.4.
 
-## Next milestone
+### Next milestone
 
 **0.5, Recipe Expansion** as defined in the brief's roadmap, starting only after the QA thread approves 0.4.
 
-## Technical decisions (all versions)
+### Technical decisions (all versions)
 
 - **Controls: "drag your cook" instead of virtual joysticks (deliberate deviation from brief section 11).**
   Tom chose this on 17 Dec 2026 after the prototype. Reasons: no on-screen controls to learn, works for any number of
@@ -120,11 +204,11 @@ tablet.
 
 ---
 
-# History
+## Giant's Kitchen history
 
-## Version 0.3, Cooperative Kitchen
+### Version 0.3, Cooperative Kitchen
 
-### Implemented in 0.3
+#### Implemented in 0.3
 
 Goal from the brief: make cooperation genuinely enjoyable for two non-gamers.
 
@@ -172,7 +256,7 @@ Goal from the brief: make cooperation genuinely enjoyable for two non-gamers.
   riders, rides, pad state, garnish on shelf and positions), `hints()` (per cook: grab/hop/none, target, settle 0–1),
   `giantLog()` (every reaction: time, event, mood, line, including the serving verdict).
 
-### QA round 1 fixes (0.3)
+#### QA round 1 fixes (0.3)
 
 QA's first verdict on 5b7535d was "not yet": two mess effects could not happen with fingers only. Fixed:
 
@@ -195,7 +279,7 @@ QA's first verdict on 5b7535d was "not yet": two mess effects could not happen w
 - Not changed yet (QA's non-blocking notes): a carried toast standing on its edge drags along, the rolling pin's spot is
   boxed in at one end, a sugar cube lying on the butter can be grabbed instead of the butter.
 
-### QA round 2 fixes (0.3)
+#### QA round 2 fixes (0.3)
 
 QA's retest of 3a8809c: both mess fixes worked, but passing the butter was caught 0 of 4 in their toss scenario. I could
 not reproduce that exact failure (their scenario passed 2 of 2 on 3a8809c here, also with the CPU slowed 2.5×), but
@@ -215,7 +299,7 @@ tracing their scenario on my side found real causes, fixed:
   that case.
 - Regression: `test/mess.mjs`, toss, lift pass; QA's `qa02-onetake.cjs` 1 of 1 (215 s, all six steps, 0 errors).
 
-### Known issues (0.3)
+#### Known issues (0.3)
 
 - Nothing in 0.3 has been tried on a real tablet: tossing in particular depends on how fast real flicks are
   (threshold 5 units/s, a guess), and the hint ring size/visibility needs a real-screen check.
@@ -228,7 +312,7 @@ tracing their scenario on my side found real causes, fixed:
   rounds in my runs).
 - Bundle is 2.6 MB (0.9 MB gzipped).
 
-### Testing results (0.3)
+#### Testing results (0.3)
 
 Headless Chrome (SwiftShader software rendering, about 10–15 fps) with simulated multi-touch over the Chrome DevTools
 Protocol. Timings and feel are **not** representative of a tablet.
@@ -252,11 +336,11 @@ New test scripts: `test/toss.mjs`, `test/lift.mjs`, `test/hints.mjs`; the flick 
 CDP touch events with synthetic timestamps 16 ms apart, because headless Chrome can't move a finger fast enough live.
 
 
-## Version 0.2, Cooking Fundamentals
+### Version 0.2, Cooking Fundamentals
 
 Approved by QA on commit 19faad0.
 
-### Implemented in 0.2
+#### Implemented in 0.2
 
 One complete recipe, the **Giant Breakfast**: crack an egg into the pan, slice bread, toast it, butter it, put the fried
 egg and the toast on the plate, ring the bell.
@@ -299,7 +383,7 @@ egg and the toast on the plate, ring the bell.
 - Layout: rolling pin and a strawberry moved out of the toast landing area and the walk to the pan handle. Slices are
   0.6–0.8 thick and topple gently so they stay on the board.
 
-### QA round 1 fixes (0.2)
+#### QA round 1 fixes (0.2)
 
 QA's first verdict was "not yet": the whole breakfast could not be finished in one finger-only run. Fixed:
 
@@ -317,7 +401,7 @@ QA's first verdict was "not yet": the whole breakfast could not be finished in o
 - **Butter**: a flat slice resists being shoved (strong damping), and a cook can no longer stand on the butter it is
   holding (ground rays ignore held objects). The butter smear is wider (5 × 5 cells) and the pat lasts longer.
 
-### Known issues (0.2)
+#### Known issues (0.2)
 
 - Not yet run on a real tablet (see Testing). Butter scrubbing, lever hops and the feel of the assists need a real-finger check.
 - My own one-take script (`test/breakfast.mjs`) is less robust than QA's adaptive one (it doesn't retry a step), so it
@@ -328,7 +412,7 @@ QA's first verdict was "not yet": the whole breakfast could not be finished in o
   will still catch it.
 - Bundle is 2.6 MB (0.9 MB gzipped).
 
-### Testing results (0.2)
+#### Testing results (0.2)
 
 Headless Chrome (SwiftShader software rendering, 900 × 620, about 10–15 fps) with simulated multi-touch over the Chrome
 DevTools Protocol. Finger paths are now paced by the real clock. Timings and feel are **not** representative of a tablet.
@@ -353,9 +437,9 @@ DevTools Protocol. Finger paths are now paced by the real clock. Timings and fee
 Test scripts: `test/breakfast.mjs` (whole meal in one take, `ONLY=chop,toast,...` to run parts), `test/serve.mjs`
 (pan flip, plate and bell from a placed setup), `test/flip.mjs` (pan flip repeated, `N=4`), `test/plate.mjs` (carry toast to the plate), `test/fingers.mjs` (per-cook finger driver), plus the 0.1 scripts.
 
-## Version 0.1, Tiny Kitchen Prototype
+### Version 0.1, Tiny Kitchen Prototype
 
-### Implemented in 0.1
+#### Implemented in 0.1
 
 Everything below exists in the code. The "Testing" section says which parts were actually exercised.
 
@@ -386,7 +470,7 @@ Everything below exists in the code. The "Testing" section says which parts were
 - Dynamic quality: render scale, then shadow size, then a steady 30 fps cap.
 - Debug hook `window.__gk` (cooks, props, egg, giant, physics world, quality/fps, camera, toScreen, info) for automated tests.
 
-### Known issues (0.1)
+#### Known issues (0.1)
 
 - Not yet run on a real iPad or Android tablet; real-finger feel, real frame rate and sound are untested (see Testing).
 - In headless tests the breakfast loop (spoon launch → egg in pan) succeeded in 3 of 4 scripted runs; in the fourth the
@@ -398,7 +482,7 @@ Everything below exists in the code. The "Testing" section says which parts were
 - When the camera is zoomed in on the cooks, the giant's face can be off screen.
 - Bundle is 2.6 MB (0.9 MB gzipped), mostly three.js + Rapier WASM.
 
-### Testing results (0.1)
+#### Testing results (0.1)
 
 All tests ran in headless Chrome 158 (SwiftShader software rendering, 900 × 620) with simulated multi-touch via
 Chrome DevTools Protocol. Software rendering runs at about 10–15 fps, so timings and feel are **not** representative.

@@ -8,8 +8,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x3a2618);
-scene.fog = new THREE.Fog(0x3a2618, 60, 140);
+scene.background = new THREE.Color(0x141a2a);   // night outside
 
 // shared materials: everything voxel uses vertex colours, so a handful of materials cover the world
 export const MAT = {
@@ -24,16 +23,18 @@ export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material = MAT.matte,
   return m;
 }
 
-// ---------------------------------------------------------------- warm kitchen light
-export const hemi = new THREE.HemisphereLight(0xfff0dc, 0x5a3a22, 1.1);
-export const sun = new THREE.DirectionalLight(0xffdcaa, 2.7);   // late-morning light through the window
-sun.position.set(-9, 30, 13);
+// ---------------------------------------------------------------- cozy evening light
+// a warm key light from above (as if from the big chandelier) casts the shadows; a cool fill is the night through
+// the windows; lanterns and the hearth add warm point lights in the game code.
+export const hemi = new THREE.HemisphereLight(0xffe2bd, 0x2a2238, 0.75);
+export const sun = new THREE.DirectionalLight(0xffd3a0, 1.9);
+sun.position.set(-6, 30, 8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 16, bottom: -16, near: 5, far: 80 });
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 14, bottom: -14, near: 5, far: 70 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.035;
-const fill = new THREE.DirectionalLight(0xc9dcff, 0.4);
+const fill = new THREE.DirectionalLight(0x8aa6ff, 0.35);
 fill.position.set(12, 16, -14);
 scene.add(hemi, sun, sun.target, fill);
 
