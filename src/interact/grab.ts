@@ -40,9 +40,9 @@ export function tryGrab(c: Cook, dt: number) {
   // measured from the finger's own motion on the glass, so a still finger counts as still while the camera glides
   const sp = c.fingerMove / dt; c.fingerMove = 0; c.lastAim.copy(c.target);
   c.aimSpeed += (Math.min(sp, 30) - c.aimSpeed) * Math.min(1, dt * 12);
-  if (c.grab || !c.ctrl || c.tumble > 0 || !c.grounded || c.hopCD > 0 || c.rescuing) { c.aimT = 0; return; }
+  if (c.grab || !c.ctrl || c.tumble > 0 || !c.grounded || c.hopCD > 0 || c.rescuing) { c.aimT = 0; if (c.grab || !c.ctrl) c.aimProp = null; return; }
   // a finger on a lever or pad means "hop on it": never pick up the strawberry lying next to it instead
-  if (hopMagnet(c.target.x, c.target.z, c.groundY)) { c.aimT = 0; return; }
+  if (hopMagnet(c.target.x, c.target.z, c.groundY)) { c.aimT = 0; c.aimProp = null; return; }
   const p = targetedProp(c);
   if (p !== c.aimProp) { c.aimProp = p; c.aimT = 0; }
   if (!p) return;

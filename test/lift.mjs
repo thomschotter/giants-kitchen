@@ -11,7 +11,7 @@ console.log('start', JSON.stringify(await L()), JSON.stringify(await C()));
 await F.path(0, [[-2.5, 0], [-3.0, -5.8], [-1.55, -6.4], [-1.55, -7.9]], 5500);
 await F.arrive(0, 0.6, 8000); await t.wait(800);
 console.log('red on lift', JSON.stringify(await L()), JSON.stringify((await C())[0]));
-await F.path(1, [[0, -4.6]], 2000);
+await F.path(1, [[0.3, -6.0]], 2000);
 await F.arrive(1, 0.8, 6000); await t.wait(3500);
 console.log('blue on pad', JSON.stringify(await L()), JSON.stringify((await C())[1]));
 // red reaches over to the parsley

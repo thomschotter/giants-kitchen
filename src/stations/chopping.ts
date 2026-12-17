@@ -64,10 +64,11 @@ function newLoaf() {
 /** swap the loaf for a shorter one in the same place */
 function reshapeLoaf(nx: number, centerX: number) {
   if (!loaf) return;
-  const v = loaf.body.linvel();
   retireProp(loaf);
   loaf = addProp(loafDef(nx, centerX, true));
-  loaf.body.setLinvel({ x: Math.min(0, v.x), y: 0, z: 0 }, true);
+  // stays put where it was cut (QA 0.2: it used to keep the knife's backward shove and slide away down the rail,
+  // so the cooks had to walk it all the way back for the next slice)
+  loaf.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   chop.loafLength = nx * S;
 }
 
@@ -131,7 +132,10 @@ function cut() {
         spawnDebris({ x: left + rest * S / 2, y: 1.5, z: BOARD.z }, { x: 0, y: 0, z: 0 }, 6, [0xc47d3a, 0xf3dfb4], [0.2, 0.35], 2);
         retireProp(loaf); loaf = null;
         setTimeout(newLoaf, 2200);
-      } else reshapeLoaf(rest, left + rest * S / 2);
+      } else {
+        // the shorter loaf must not start with the blade inside it (that shoved it back down the rail)
+        reshapeLoaf(rest, Math.min(left + rest * S / 2, KX - 0.12 - rest * S / 2));
+      }
       puff(KX + 0.3, 1.5, BOARD.z, { n: 10, color: 0xf3dfb4, size: 0.12, spread: 2.5, up: 1.5, life: 0.7 });
       cutSomething = true;
     }

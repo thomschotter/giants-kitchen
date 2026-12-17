@@ -172,7 +172,9 @@ export class Cook {
     const sp = Math.hypot(v.x, v.z);
     // (a cook carrying something small on their own, like the butter, can still step up onto a slice of toast)
     const light = !this.grab || (this.grab.prop.grabbers.size === 1 && this.grab.prop.mass <= 2.5);
-    if (this.ctrl && light && dist > (this.grab ? 0.7 : 1.2) && sp < 0.4 && this.grounded) {
+    // (but not onto the thing the finger is resting on to pick up: a cook used to climb onto the butter instead of grabbing it)
+    const reaching = !this.grab && !!this.aimProp;
+    if (this.ctrl && light && !reaching && dist > (this.grab ? 0.7 : 1.2) && sp < 0.4 && this.grounded) {
       this.stuckT += dt;
       if (this.stuckT > (this.grab ? 0.5 : 0.9)) {
         this.stuckT = 0;

@@ -14,10 +14,11 @@ import { sfx } from '../audio/sfx';
 // Step off the pad and the lift sinks back down, gently. Garnish on the plate makes the giant very happy.
 export const SHELF = { x: -3.7, z: -7.9, hx: 1.25, hz: 1.05, top: 3.2 };
 export const LIFT = { x: -1.55, z: -7.9, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
-export const LIFT_PAD = { x: 0.0, z: -4.6 };
+export const LIFT_PAD = { x: 0.3, z: -6.0 };
 export const lift = { y: LIFT.low, held: false, rides: 0, heldBy: null as number | null };
 let body: RAPIER.RigidBody, g: THREE.Group, pad: Pad;
 export const garnish: Prop[] = [];
+const counted = new Set<Cook>();
 
 export function buildLift() {
   // the spice shelf: a sturdy wooden block with a lip, too tall to hop onto
@@ -71,10 +72,12 @@ export function stepLift(dt: number) {
   const target = lift.held ? LIFT.high : LIFT.low;
   const v = lift.held ? LIFT.speed : LIFT.speed * 0.8;
   lift.y += Math.sign(target - lift.y) * Math.min(Math.abs(target - lift.y), v * dt);
-  if (before < LIFT.high - 0.01 && lift.y >= LIFT.high - 0.01) {
-    sfx.clink();
-    const up = riders();
-    if (up.length) { lift.rides++; emit('lift:top', { riders: up }); }
+  if (before < LIFT.high - 0.01 && lift.y >= LIFT.high - 0.01) sfx.clink();
+  // a ride counts for each cook who is up there with it at the top (also one who hopped on on the way up)
+  if (lift.y <= LIFT.low + 0.01) counted.clear();
+  else if (lift.y >= LIFT.high - 0.01) {
+    const up = riders().filter(c => !counted.has(c));
+    if (up.length) { for (const c of up) counted.add(c); lift.rides += up.length; emit('lift:top', { riders: up }); }
   }
   body.setNextKinematicTranslation({ x: LIFT.x, y: lift.y - 0.1, z: LIFT.z });
   g.position.y = lift.y;

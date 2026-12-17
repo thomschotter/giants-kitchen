@@ -11,7 +11,7 @@ await t.page.evaluate(() => { window.__hl = []; const f = () => { window.__hl.pu
 await F.path(0, [[b[0] + 1.5, b[1] - 1.5]], 1500);
 await F.path(0, [[b[0], b[1]]], 600);
 await t.wait(1500);
-await F.path(1, [[0, -4.6]], 300);
+await F.path(1, [[0.3, -6.0]], 300);
 await t.wait(1500);
 const log = await t.page.evaluate(() => window.__hl);
 const held = await t.page.evaluate(() => __gk.cooks[0].grab?.prop.def.name ?? null);

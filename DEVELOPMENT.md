@@ -2,9 +2,140 @@
 
 ## Current version
 
-**0.2, Cooking Fundamentals** (December 2026). Status: QA round 1 fixes done, tested in headless Chrome only, waiting for QA's retest before 0.3.
+**0.3, Cooperative Kitchen** (December 2026). Status: implemented and tested in headless Chrome only; waiting for the
+QA thread's review before 0.4.
 
-## Implemented in 0.2
+## Implemented in 0.3
+
+Goal from the brief: make cooperation genuinely enjoyable for two non-gamers.
+
+- **Ingredient tossing and catching** (`src/interact/toss.ts`): while holding something light (up to 3.5 mass: butter,
+  slices, garnish, sponge, sugar), flick the finger off the glass faster than 5 units/s and the cook throws it the
+  way the finger went, 2 to 8 units far. If the flick points within 45° of the other cook (1.5 to 15 units away) the
+  throw is aimed to land just in front of them at hand height. If their finger is down and their hands are free, they
+  catch it when it comes within 1.7 units. Heavy things (egg, loaf) can't be thrown.
+- **Cooperative lever: the garnish lift** (`src/stations/lift.ts`): a tall spice shelf (too high to hop onto) with a
+  lift platform beside it and a brass hold-pad a few steps away. While a cook stands on the pad, the lift rises to the
+  shelf top (about 2.5 s); step off and it sinks back. The other cook rides up, picks up parsley or a cherry tomato and
+  tosses it down. A low lip keeps the garnish from rolling off the shelf. This is the first mechanism that needs one
+  cook to hold while the other acts.
+- **Mess system** (`src/world/mess.ts`): splatted eggs, butter rubbed on the bare table, salt and pepper spilled from
+  a toppled shaker, crumbs from chopping and squashed fruit become mess spots (each kind capped). Walking through egg
+  leaves yellow footprints for a few seconds (they fade). Butter makes a cook skate (weak steering for 0.7 s, no fall).
+  Push or carry the **sponge** across a mess to clean it. Mess only feeds a playful **mess rating** on the summary card
+  (from "Suspiciously Spotless" to "A Kitchen Legend", with thanks for any tidying).
+- **More physical objects**: salt and pepper shakers are now real props (heavy base, topple if shoved, spill when
+  lying down), a sponge, the garnish, and the rolling pin has two **handles**: two cooks each take one end
+  (grab points, the first general "shared utensil" support).
+- **Carrying stability**: a two-cook carry tolerates 1.6× more stretch before a cook loses grip; a cook's ground check
+  ignores anything it holds (no more standing on your own butter).
+- **Contextual targeting hints** (`src/ui/hints.ts`): while a finger is down, a ring in the cook's colour appears under
+  the thing the cook will grab and closes into a full circle as the finger settles (the same 0.2 s rule the grab
+  uses). Over a pad or lever a bobbing arrow shows the cook will hop on instead. Nothing shows without a finger down.
+- **The giant's first reactions** (`src/world/reactions.ts`): faces plus short lines (rate-limited to one every 6 to 10 s,
+  no repeats per meal) for catches, butter slips, tidying, lift rides, team carries, flights, the first egg splat, the
+  first sizzle and first toast, spilled salt. The serving verdict now also says whether the egg is **on the toast or
+  beside it** and praises **garnish** (and a new summary title, "Garnish Royalty").
+- **Meal assembly and serving**: verdict lines as above; up to four lines. The plate assist and other launch assists
+  now lift the item clear before throwing (a flat toast launched off the table used to lose most of the throw).
+- **QA leftovers from 0.2**: a cut slice re-picks a free landing spot halfway through its arc and its speed is capped for
+  0.6 s after landing (it was sometimes flung or came to rest on a cook); the shortened loaf no longer starts with the
+  blade inside it, which shoved it back down the rail after each cut.
+- **Fixes found while building**: a finger held still no longer lets its cook creep away as the camera glides (this
+  made holding a pad impossible); the finger maps to the table at the height the cook stands on; flat slices only get
+  the "stay put" damping when actually resting on something (it used to stop mid-air plate assists).
+- **No climbing what you're reaching for**: a cook whose finger rests on something to pick up no longer auto-hops onto
+  it when blocked (Red sometimes ended up standing on the butter pat, unable to grab it; this could happen in 0.2 too).
+- **Layout**: the lift and shelf sit behind the spoon, clear of the plate, with the hold pad beside the bread board out of the walkways; shakers moved to the near-left corner; the
+  tomato moved out of the walkways.
+- **QA hooks** on `window.__gk`: `mess()` (live spots by kind, totals made/cleaned, slips, footprints, rating, spot
+  positions), `tosses()` (every throw: who, what, aimed at whom, caught, distance), `lift()` (height, held, who holds,
+  riders, rides, pad state, garnish on shelf and positions), `hints()` (per cook: grab/hop/none, target, settle 0–1),
+  `giantLog()` (every reaction: time, event, mood, line, including the serving verdict).
+
+## Known issues (0.3)
+
+- Nothing in 0.3 has been tried on a real tablet: tossing in particular depends on how fast real flicks are
+  (threshold 5 units/s, a guess), and the hint ring size/visibility needs a real-screen check.
+- The shakers look very tall from the tilted camera and the near-left corner is partly under the recipe strip on
+  narrow screens.
+- A cook that walks off the shelf edge sometimes stays perched on the corner until dragged again.
+- A slice carried standing on its edge drags along the table behind the cook instead of being lifted (seen in
+  `test/plate.mjs`, same in 0.2); the plate assist still gets it onto the plate.
+- `test/flip.mjs` occasionally misses its first round because Blue reaches the pan handle late (test timing, 1 of 12
+  rounds in my runs).
+- Bundle is 2.6 MB (0.9 MB gzipped).
+
+## Testing results (0.3)
+
+Headless Chrome (SwiftShader software rendering, about 10–15 fps) with simulated multi-touch over the Chrome DevTools
+Protocol. Timings and feel are **not** representative of a tablet.
+
+| Test | Result |
+| --- | --- |
+| Type check and production build | Pass |
+| **Whole Giant Breakfast, fingers only** (QA's `qa02-onetake.cjs`, unmodified) | **Pass 2 of 2 on the final build** (all six steps, 192–193 s, 0 errors). Earlier 0.3 builds: 4 of 6 (a seventh was discarded because I rebuilt mid-run); one run failed at plating because the toast snagged on the lift pad (pad moved out of the walkway) and one because Red climbed onto the butter instead of grabbing it (fixed, see below). Logs in the project files under `qa/v0.3/dev-runs/` |
+| Toss: Red picks up the butter and flicks it toward Blue, Blue (finger down) catches it (`test/toss.mjs`) | Pass; giant says a catch line, logged in `giantLog()` |
+| Lift: Red steps on the platform, Blue holds the pad, lift rises with Red, Red grabs the parsley on the shelf and flicks it down to Blue, Blue steps off and the lift comes down (`test/lift.mjs`) | Before the last fix: 9 of 12 runs passed. In the miss I inspected, Red boarded on the way up and the ride counter (checked only at the moment the lift arrived) missed it; now a rider counts whenever they are up top. After the fix: 5 of 5 |
+| Hints: grab ring closes on the butter before the grab, hop arrow shows on the way to the pad (`test/hints.mjs`) | Pass |
+| A cook holding a pad stays on it for 6 s with the camera moving | Pass (was drifting off before the fix) |
+| Plate carry (`test/plate.mjs`), pan flip (`test/flip.mjs`), serve (`test/serve.mjs`) regressions | Pass (flip 4 of 4 in the last run, see known issues) |
+| Mess: salt spill from a toppled shaker counted, rating shown on the summary card | Pass (seen while the shakers were placed badly; they now stand) |
+| Sponge cleaning, egg footprints, butter slip | Implemented, **not covered by an automated test yet** |
+| No page errors in any run above | Pass |
+| Real tablet, real fingers, sound, 60 fps on device | **Not tested** |
+
+New test scripts: `test/toss.mjs`, `test/lift.mjs`, `test/hints.mjs`; the flick helper in `test/fingers.mjs` sends
+CDP touch events with synthetic timestamps 16 ms apart, because headless Chrome can't move a finger fast enough live.
+
+## Priorities
+
+1. QA review of 0.3.
+2. A real-tablet session: flick speed for tossing, hint visibility, the lift.
+3. 0.4: visual and audio polish, testing on real mobile browsers.
+
+## Next milestone
+
+**0.4** as defined in the brief's roadmap, starting only after the QA thread approves 0.3.
+
+## Technical decisions (all versions)
+
+- **Controls: "drag your cook" instead of virtual joysticks (deliberate deviation from brief section 11).**
+  Tom chose this on 17 Dec 2026 after the prototype. Reasons: no on-screen controls to learn, works for any number of
+  fingers, readable from both sides of the table. A joystick + contextual button scheme can be revisited later if needed.
+- **Seating**: players sit on opposite long sides; Red near, Blue far. A finger picks the nearest free cook on screen,
+  otherwise the cook of the player on that half of the screen.
+- **Hosting**: GitHub + Cloudflare Pages (Tom's choice). The private Claude test link is built with `--mode artifact`,
+  which loads three.js and Rapier from jsDelivr instead of bundling them.
+- **Physics**: fixed 60 Hz step with interpolation; capsules with locked rotation for cooks; convex/simple colliders only.
+- **Rapier WASM** is inlined (rapier3d-compat), so the build is plain static files with no special server headers.
+- **Camera** (0.2): Tom chose "top-down, a bit more tilt" over a three-quarter view. `camTilt` 0.3 → 0.42 rad.
+- **Machines are worked by hopping on pads** (0.2): the same "hop onto it" gesture as the spoon and bell, so there is still
+  no button or extra control to learn.
+- **Tossing is a flick on release** (0.3): no new gesture or button. The finger's speed over the last moment before
+  it leaves the glass decides: still = put down, fast = throw. Throws toward the partner are aimed at them (a guided
+  arc), so a pass works even when the flick is rough.
+- **A finger held still pins its cook** (0.3): after 0.25 s without moving, the cook's target stays fixed in the
+  kitchen instead of following the screen point while the camera glides. Needed so a cook can stand on a pad and hold
+  it; before, the cook crept away (camera follows cook, screen point follows camera).
+- **The finger reads the table at the cook's height** (0.3): a cook up on the shelf follows the finger, not a point
+  1 unit below it.
+- **Mess never punishes** (0.3): no score loss, only a playful mess rating on the summary card and a giggle from the
+  giant. Butter on the table makes cooks skate for a moment; they don't fall.
+- **Procedural assets only**: voxel models built in code, sounds synthesised. External: Fredoka font (OFL) from Google Fonts.
+
+
+---
+
+---
+
+# History
+
+## Version 0.2, Cooking Fundamentals
+
+Approved by QA on commit 19faad0.
+
+### Implemented in 0.2
 
 One complete recipe, the **Giant Breakfast**: crack an egg into the pan, slice bread, toast it, butter it, put the fried
 egg and the toast on the plate, ring the bell.
@@ -47,7 +178,7 @@ egg and the toast on the plate, ring the bell.
 - Layout: rolling pin and a strawberry moved out of the toast landing area and the walk to the pan handle. Slices are
   0.6–0.8 thick and topple gently so they stay on the board.
 
-## QA round 1 fixes (0.2)
+### QA round 1 fixes (0.2)
 
 QA's first verdict was "not yet": the whole breakfast could not be finished in one finger-only run. Fixed:
 
@@ -65,7 +196,7 @@ QA's first verdict was "not yet": the whole breakfast could not be finished in o
 - **Butter**: a flat slice resists being shoved (strong damping), and a cook can no longer stand on the butter it is
   holding (ground rays ignore held objects). The butter smear is wider (5 × 5 cells) and the pat lasts longer.
 
-## Known issues (0.2)
+### Known issues (0.2)
 
 - Not yet run on a real tablet (see Testing). Butter scrubbing, lever hops and the feel of the assists need a real-finger check.
 - My own one-take script (`test/breakfast.mjs`) is less robust than QA's adaptive one (it doesn't retry a step), so it
@@ -76,7 +207,7 @@ QA's first verdict was "not yet": the whole breakfast could not be finished in o
   will still catch it.
 - Bundle is 2.6 MB (0.9 MB gzipped).
 
-## Testing results (0.2)
+### Testing results (0.2)
 
 Headless Chrome (SwiftShader software rendering, 900 × 620, about 10–15 fps) with simulated multi-touch over the Chrome
 DevTools Protocol. Finger paths are now paced by the real clock. Timings and feel are **not** representative of a tablet.
@@ -100,37 +231,6 @@ DevTools Protocol. Finger paths are now paced by the real clock. Timings and fee
 
 Test scripts: `test/breakfast.mjs` (whole meal in one take, `ONLY=chop,toast,...` to run parts), `test/serve.mjs`
 (pan flip, plate and bell from a placed setup), `test/flip.mjs` (pan flip repeated, `N=4`), `test/plate.mjs` (carry toast to the plate), `test/fingers.mjs` (per-cook finger driver), plus the 0.1 scripts.
-
-## Priorities
-
-1. QA approval of 0.2.
-2. Real-tablet check of butter scrubbing, lever hops and the plate/bell.
-3. Make the toast pop and spoon launch land more predictably.
-
-## Next milestone
-
-**0.3** as defined in the brief's roadmap, starting only after the QA thread approves 0.2.
-
-## Technical decisions (all versions)
-
-- **Controls: "drag your cook" instead of virtual joysticks (deliberate deviation from brief section 11).**
-  Tom chose this on 17 Dec 2026 after the prototype. Reasons: no on-screen controls to learn, works for any number of
-  fingers, readable from both sides of the table. A joystick + contextual button scheme can be revisited later if needed.
-- **Seating**: players sit on opposite long sides; Red near, Blue far. A finger picks the nearest free cook on screen,
-  otherwise the cook of the player on that half of the screen.
-- **Hosting**: GitHub + Cloudflare Pages (Tom's choice). The private Claude test link is built with `--mode artifact`,
-  which loads three.js and Rapier from jsDelivr instead of bundling them.
-- **Physics**: fixed 60 Hz step with interpolation; capsules with locked rotation for cooks; convex/simple colliders only.
-- **Rapier WASM** is inlined (rapier3d-compat), so the build is plain static files with no special server headers.
-- **Camera** (0.2): Tom chose "top-down, a bit more tilt" over a three-quarter view. `camTilt` 0.3 → 0.42 rad.
-- **Machines are worked by hopping on pads** (0.2): the same "hop onto it" gesture as the spoon and bell, so there is still
-  no button or extra control to learn.
-- **Procedural assets only**: voxel models built in code, sounds synthesised. External: Fredoka font (OFL) from Google Fonts.
-
-
----
-
-# History
 
 ## Version 0.1, Tiny Kitchen Prototype
 

@@ -5,7 +5,7 @@ You each drag your own little cook around a giant's breakfast table, team up to 
 far too big for one of you, and cook the giant a proper breakfast: slice the bread, toast it, butter it,
 fling an egg into the pan with a giant spoon, flip it onto the plate and ring the bell to serve.
 
-Current version: **0.2, Cooking Fundamentals** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+Current version: **0.3, Cooperative Kitchen** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
 
 ## Install
 
@@ -35,6 +35,19 @@ Hold the tablet flat, landscape, one player on each long side. **Red** sits on t
 - **Carry together**: heavy things (the egg, the bread) need both cooks holding on. Walk together, they follow.
 - **Hop up**: drag onto something low (the spoon handle, the bell, a bowl rim) and your cook hops onto it.
 - **Machines**: every machine is worked by hopping on its lever. Drag onto the lever top and your cook hops on.
+- **Hints**: while your finger is down, a ring in your colour closes around the thing your cook will pick up (keep the
+  finger still until it closes), and an arrow bobs over a lever your cook will hop onto.
+- **Toss**: holding something light (butter, a slice, a garnish, the sponge), flick your finger off the glass. It
+  flies the way you flicked. Flick roughly toward the other cook and it is passed to them: if their finger is down,
+  they catch it.
+- **The garnish lift**: one cook stands on the brass pad and stays there; the lift beside the tall shelf rises. The
+  other cook rides it up, picks up the parsley or the cherry tomato and tosses it down. Step off the pad and the lift
+  comes back down. Garnish on the plate makes the giant very happy.
+- **Mess**: splatted egg leaves yellow footprints, butter rubbed on the bare table is slippery, a knocked-over salt or
+  pepper shaker spills. Push or carry the sponge over a mess to clean it. Mess is never a penalty: the summary card
+  just gives the kitchen a mess rating.
+- **The giant watches**: he cheers catches, giggles at slips, thanks you for tidying, and comments on the plate
+  (egg on toast or side by side, garnish, toast colour, butter).
 
 ### The Giant Breakfast
 
@@ -50,6 +63,7 @@ The recipe strip on the left shows the six steps; each one ticks when it happens
    climbs onto the toast if needed. Warm toast melts butter that is left on it.
 5. **Plate it**: when the egg looks done, hop on the pan-handle pad and the egg flips onto the plate. Carry the toast
    to the plate too.
+   For extra praise, fetch a garnish with the lift and put it on the plate as well.
 6. **Serve**: hop on the bell. The giant eats, tells you what he thought, and a summary card appears. Press
    "Cook another breakfast" to go again. There is no timer and no failing: any breakfast gets a reaction.
 - Fall off the table? The giant's hand puts you back. Lost or broken ingredients come back on their own.
@@ -100,7 +114,12 @@ src/
   world/             the kitchen table and ingredients, the giant, the spoon, pan and bell
   stations/          levers/pads, chopping board and knife, bread slices and butter, toaster, plate
   recipes/           recipe steps, order card, serving and the end-of-meal summary, SVG icons
-  input/touch.ts     multi-touch / mouse: one finger drives one cook
+  input/touch.ts     multi-touch / mouse: one finger drives one cook; a quick flick on release tosses
+  interact/toss.ts   tossing and catching (aimed at the partner when roughly pointed at them)
+  world/mess.ts      mess spots (egg, butter, salt, crumbs, footprints), slips, sponge cleaning, mess rating
+  world/reactions.ts the giant's reactions during play, with a history log
+  stations/lift.ts   the garnish lift (a cooperative lever) and the garnish
+  ui/hints.ts        targeting hints (grab ring, hop arrow)
   fx/                voxel debris and particles, both capped
   audio/sfx.ts       all sounds synthesised with WebAudio (no audio files)
   save/storage.ts    settings and progress in localStorage
