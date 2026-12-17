@@ -54,26 +54,44 @@ export function tryGrab(c: Cook, dt: number) {
   let touching = false;
   for (const col of p.cols) if (c.collider.contactCollider(col, 0.45)) { touching = true; break; }
   if (!touching) return;
+  attach(c, p);
+}
+
+/** take hold of p: at one of its grab points (handles) if it has them, otherwise the point nearest the cook's hands */
+export function attach(c: Cook, p: Prop) {
   const ct = c.pos, et = p.body.translation();
-  // anchor: the point of the object nearest the cook's hands
-  const handY = Math.min(ct.y + 0.25, et.y + 0.6);
   let best: { x: number; y: number; z: number } | null = null, bd = 1e9;
-  for (const col of p.cols) {
-    const pr = col.projectPoint({ x: ct.x, y: Math.max(handY, et.y), z: ct.z }, false);
-    if (!pr) continue;
-    const d = Math.hypot(pr.point.x - ct.x, pr.point.z - ct.z);
-    if (d < bd) { bd = d; best = pr.point; }
+  const r = p.body.rotation(); q.set(r.x, r.y, r.z, r.w);
+  if (p.def.grabPoints?.length) {
+    const taken = [...p.grabbers].map(g => g.grab?.local);
+    for (const gp of p.def.grabPoints) {
+      if (taken.some(t => t && t.distanceToSquared(tmpV.set(gp[0], gp[1], gp[2])) < 0.01)) continue;
+      const w = tmpW.set(gp[0], gp[1], gp[2]).applyQuaternion(q).add(et as any);
+      const d = Math.hypot(w.x - ct.x, w.z - ct.z);
+      if (d < bd && d < 2.0) { bd = d; best = { x: w.x, y: w.y, z: w.z }; }
+    }
+  }
+  if (!best) {
+    // anchor: the point of the object nearest the cook's hands
+    const handY = Math.min(ct.y + 0.25, et.y + 0.6);
+    for (const col of p.cols) {
+      const pr = col.projectPoint({ x: ct.x, y: Math.max(handY, et.y), z: ct.z }, false);
+      if (!pr) continue;
+      const d = Math.hypot(pr.point.x - ct.x, pr.point.z - ct.z);
+      if (d < bd) { bd = d; best = pr.point; }
+    }
   }
   if (!best) return;
-  const r = p.body.rotation(); q.set(-r.x, -r.y, -r.z, r.w);
+  q.set(-r.x, -r.y, -r.z, r.w);
   const local = new THREE.Vector3(best.x - et.x, best.y - et.y, best.z - et.z).applyQuaternion(q);
-  c.grab = { prop: p, local, reach: Math.min(0.95, Math.hypot(best.x - ct.x, best.z - ct.z)) };
+  c.grab = { prop: p, local, reach: Math.min(0.95, Math.max(0.5, Math.hypot(best.x - ct.x, best.z - ct.z))) };
   p.grabbers.add(c);
   p.setGroups(ALL & ~GR.COOK);
   sfx.grab(c.pitch);
   emit('cook:grab', { cook: c, prop: p });
   if (p.grabbers.size === 2) { setTimeout(() => cooks.forEach(k => sfx.hup(k.pitch)), 60); emit('team:carry', p); }
 }
+const tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3();
 
 export function grabForces(dt: number) {
   for (const p of props) {

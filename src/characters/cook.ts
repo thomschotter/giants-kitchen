@@ -20,7 +20,7 @@ export class Cook {
   body!: RAPIER.RigidBody; collider!: RAPIER.Collider;
   spawnAt: { x: number; z: number };
   // control
-  ctrl = false; sticky = false; lastAim = new THREE.Vector3(); aimSpeed = 0; fingerMove = 0; aimProp: Prop | null = null; aimT = 0; target = new THREE.Vector3(); screen: { x: number; y: number } | null = null;
+  ctrl = false; sticky = false; lastAim = new THREE.Vector3(); aimSpeed = 0; fingerMove = 0; slipT = 0; yolkT = 0; aimProp: Prop | null = null; aimT = 0; target = new THREE.Vector3(); screen: { x: number; y: number } | null = null;
   // state
   grab: Grip | null = null; grounded = false; groundY = 0; tumble = 0; flung = false; spin = 0;
   hop: { tx: number; tz: number; top: number } | null = null; hopCD = 0; airT = 0; minVy = 0;
@@ -166,7 +166,7 @@ export class Cook {
       const nx = ax / ad, nz = az / ad, away = dx * nx + dz * nz, over = this.stretch - CFG.leash;
       if (over > 0 && away > 0) { const k = Math.max(0, 1 - over / (CFG.leashHard - CFG.leash)); dx -= nx * away * (1 - k); dz -= nz * away * (1 - k); }
       if (this.stretch > CFG.leashHard) { dx -= nx * (this.stretch - CFG.leashHard) * 6; dz -= nz * (this.stretch - CFG.leashHard) * 6; }
-      if (this.stretch > CFG.slip) { this.letGo(true); return; }
+      if (this.stretch > CFG.slip * (this.grab.prop.grabbers.size > 1 ? 1.6 : 1)) { this.letGo(true); return; }   // a team carry wobbles a lot before anyone loses their grip
     }
     // stuck against something low while trying to go somewhere: hop it automatically
     const sp = Math.hypot(v.x, v.z);
@@ -181,7 +181,9 @@ export class Cook {
         if (h && h.y - this.groundY > 0.12 && h.y - this.groundY <= CFG.hopMax) { this.doHop(fx, fz, h.y, 0.7); return; }
       }
     } else this.stuckT = 0;
-    const acc = (this.grounded ? CFG.accel : CFG.airAccel) * dt;
+    this.slipT = Math.max(0, this.slipT - dt); this.yolkT = Math.max(0, this.yolkT - dt);
+    // on spilled butter the feet barely grip: the cook skates
+    const acc = (this.grounded ? CFG.accel * (this.slipT > 0 ? 0.18 : 1) : CFG.airAccel) * dt;
     let ex = dx - v.x, ez = dz - v.z; const el = Math.hypot(ex, ez);
     if (el > acc) { ex *= acc / el; ez *= acc / el; }
     this.body.applyImpulse({ x: ex * CFG.cookMass, y: 0, z: ez * CFG.cookMass }, true);

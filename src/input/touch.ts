@@ -3,12 +3,13 @@ import { camera } from '../render/camera';
 import { cooks, Cook } from '../characters/cook';
 import { CH } from '../config';
 import { unlockAudio } from '../audio/sfx';
+import { tryToss } from '../interact/toss';
 
 // Shared-tablet input: every finger is tracked by its own pointer id, so both players
 // (and a stray third or fourth finger) never interfere. Each finger drives one cook;
 // the cook walks toward wherever that finger is, and grabs what it's dragged onto.
 interface Drive { c: Cook; ox: number; oz: number; }
-const drives = new Map<number, { list: Drive[]; x: number; y: number; px?: number; py?: number }>();
+const drives = new Map<number, { list: Drive[]; x: number; y: number; px?: number; py?: number; vx: number; vz: number; vt: number }>();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CH), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 let el: HTMLElement;
 let onFirst: (() => void) | null = null;
@@ -55,12 +56,20 @@ function down(e: PointerEvent) {
   if (!list.length) return;
   try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   for (const d of list) { d.c.ctrl = true; d.c.sticky = false; d.c.target.set(w.x + d.ox, w.y, w.z + d.oz); }
-  drives.set(e.pointerId, { list, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY });
+  drives.set(e.pointerId, { list, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, vx: 0, vz: 0, vt: e.timeStamp });
 }
 function move(e: PointerEvent) {
   const d = drives.get(e.pointerId);
   if (!d) return;
   e.preventDefault();
+  // the finger's speed across the table (for flicks): measured with the same camera at both ends
+  const dt = (e.timeStamp - d.vt) / 1000;
+  if (dt > 0.004) {
+    const a = toWorld(d.x, d.y, tmp), b = toWorld(e.clientX, e.clientY, tmp2);
+    const k = Math.min(1, dt / 0.06);
+    d.vx += ((b.x - a.x) / dt - d.vx) * k; d.vz += ((b.z - a.z) / dt - d.vz) * k;
+    d.vt = e.timeStamp;
+  }
   d.x = e.clientX; d.y = e.clientY;
 }
 function up(e: PointerEvent) {
@@ -69,7 +78,13 @@ function up(e: PointerEvent) {
   drives.delete(e.pointerId);
   // desktop testing aid: let go with Shift held and the cook keeps standing there, holding on
   if (e.pointerType === 'mouse' && e.shiftKey && e.type === 'pointerup') { for (const { c } of d.list) c.sticky = true; return; }
-  for (const { c } of d.list) { c.ctrl = false; c.letGo(); }
+  // a finger flicked off the glass while holding something light throws it (toward the partner if roughly aimed there)
+  const still = (e.timeStamp - d.vt) > 120;
+  for (const { c } of d.list) {
+    c.ctrl = false;
+    if (!still && c.grab && tryToss(c, d.vx, d.vz)) continue;
+    c.letGo();
+  }
 }
 export function releaseAll() {
   for (const d of drives.values()) for (const { c } of d.list) { c.ctrl = false; c.sticky = false; c.letGo(); }

@@ -9,6 +9,7 @@ import { giant, mouthWorld, rescue } from '../world/giant';
 import { egg, stackPlate, setBellHint } from '../world/breakfast';
 import { slices, coverage, dropSlice, TOAST, SliceData } from '../stations/slices';
 import { plate, plateContents } from '../stations/plate';
+import { messRating, resetMessStats } from '../world/mess';
 import { save, persist } from '../save/storage';
 import { ICON } from './icons';
 
@@ -32,10 +33,10 @@ export const recipe = {
   meal: 1,
   serving: false,
   startedAt: 0,
-  stats: { eggsCracked: 0, eggsDropped: 0, dropped: 0, slices: 0, toasts: 0, teamCarries: 0, launches: 0, tumbles: 0, chops: 0, walked: 0 },
+  stats: { eggsCracked: 0, eggsDropped: 0, dropped: 0, slices: 0, toasts: 0, teamCarries: 0, launches: 0, tumbles: 0, chops: 0, walked: 0, tosses: 0, catches: 0 },
   last: null as null | { title: string; lines: string[]; contents: string[] },
 };
-const freshStats = () => ({ eggsCracked: 0, eggsDropped: 0, dropped: 0, slices: 0, toasts: 0, teamCarries: 0, launches: 0, tumbles: 0, chops: 0, walked: 0 });
+const freshStats = () => ({ eggsCracked: 0, eggsDropped: 0, dropped: 0, slices: 0, toasts: 0, teamCarries: 0, launches: 0, tumbles: 0, chops: 0, walked: 0, tosses: 0, catches: 0 });
 
 // ---------------------------------------------------------------- the card (left edge, readable from both sides)
 let strip: HTMLElement, tiles: HTMLElement[] = [], say: HTMLElement, summary: HTMLElement;
@@ -79,6 +80,8 @@ export function initRecipe() {
   on('bread:sliced', () => { recipe.stats.slices++; mark('slice'); });
   on('toast:popped', () => { recipe.stats.toasts++; mark('toast'); });
   on('team:carry', () => recipe.stats.teamCarries++);
+  on('toss', () => recipe.stats.tosses++);
+  on('catch', () => recipe.stats.catches++);
   on('cook:flung', () => recipe.stats.launches++);
   on('cook:tumble', () => recipe.stats.tumbles++);
   on('food:chopped', () => recipe.stats.chops++);
@@ -223,6 +226,7 @@ function speak(lines: string[]) {
 
 function showSummary(t: string, mins: number) {
   const s = recipe.stats;
+  const mr = messRating();
   const stat = (n: number, one: string, many: string) => `<div class="stat"><b>${n}</b><span>${n === 1 ? one : many}</span></div>`;
   summary.innerHTML = `<div class="panel sum">
     <div class="sum-top">${ICON.plate}</div>
@@ -232,14 +236,15 @@ function showSummary(t: string, mins: number) {
       ${stat(s.eggsCracked, 'egg in the pan', 'eggs in the pan')}${stat(s.eggsDropped, 'egg splatted', 'eggs splatted')}
       ${stat(s.slices, 'slice cut', 'slices cut')}${stat(s.toasts, 'toast popped', 'toasts popped')}
       ${stat(s.teamCarries, 'team lift', 'team lifts')}${stat(s.launches + s.tumbles, 'tumble or flight', 'tumbles and flights')}
-      ${stat(s.dropped, 'thing dropped', 'things dropped')}${stat(Math.round(s.walked), 'step-ish walked', 'steps-ish walked')}
+      ${stat(s.catches, 'pass caught', 'passes caught')}${stat(Math.round(s.walked), 'step-ish walked', 'steps-ish walked')}
     </div>
+    <p class="mess">Mess rating: <b>${mr.label}</b>${mr.cleaned ? ` (and ${mr.cleaned} mess${mr.cleaned > 1 ? 'es' : ''} tidied up, how thoughtful)` : ''}</p>
     <button class="done" id="again">Cook another breakfast</button></div>`;
   summary.classList.remove('gone');
   (summary.querySelector('#again') as HTMLElement).addEventListener('click', () => { summary.classList.add('gone'); nextMeal(); });
 }
 function nextMeal() {
-  recipe.steps = fresh(); recipe.stats = freshStats(); recipe.serving = false; recipe.meal++; recipe.startedAt = performance.now();
+  recipe.steps = fresh(); recipe.stats = freshStats(); resetMessStats(); recipe.serving = false; recipe.meal++; recipe.startedAt = performance.now();
   renderCard(); showOrder();
 }
 /** for automated tests */

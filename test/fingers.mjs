@@ -22,9 +22,11 @@ export function fingers(t) {
     }
   }
   async function lift(i) {
-    active.delete(i + 1);
-    await t.touch(active.size ? 'touchMove' : 'touchEnd', pts());
-    if (active.size) { /* tell the page this finger ended */ }
+    // CDP: a touchEnd lists the points that are lifted; the others stay down
+    const id = i + 1, p = active.get(id);
+    if (!p) return;
+    active.delete(id);
+    await t.touch('touchEnd', [{ x: p.x, y: p.y, id }]);
   }
   async function liftAll() { active.clear(); await t.touch('touchEnd', []); }
   /** wait (up to ms) until cook i is within tol of its finger */
@@ -33,5 +35,18 @@ export function fingers(t) {
     while (Date.now() - t0 < ms) { const [cx, cz] = await cookPos(i); if (Math.hypot(cx - x, cz - z) < tol) return true; await t.wait(200); }
     return false;
   }
-  return { path, lift, liftAll, cookPos, arrive };
+  /** a quick flick: the finger slides (dx, dz) table units in about 80 ms and leaves the glass */
+  async function flick(i, dx, dz) {
+    const id = i + 1, [x0, z0] = last.get(id);
+    // screen points first, then the events with timestamps 16 ms apart (headless Chrome is too slow to do it live)
+    const sp = []; for (let k = 1; k <= 5; k++) sp.push(await t.scr(x0 + dx * k / 5, 0.9, z0 + dz * k / 5));
+    const T0 = Date.now() / 1000;
+    for (let k = 0; k < 5; k++) {
+      active.set(id, sp[k]); last.set(id, [x0 + dx * (k + 1) / 5, z0 + dz * (k + 1) / 5]);
+      await t.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', timestamp: T0 + k * 0.016, touchPoints: pts().map(p => ({ x: p.x, y: p.y, id: p.id, radiusX: 8, radiusY: 8, force: 1 })) });
+    }
+    const p = active.get(id); active.delete(id);
+    await t.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: T0 + 5 * 0.016, touchPoints: [{ x: p.x, y: p.y, id }] });
+  }
+  return { path, lift, liftAll, cookPos, arrive, flick };
 }

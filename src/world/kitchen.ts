@@ -74,8 +74,9 @@ function decorCrumbs() {
 }
 
 // ---------------------------------------------------------------- static landmarks
-function saltShaker(x: number, z: number, body: number, cap: number, label: number) {
-  const s = 0.15, r = 6, h = 24;
+function saltShaker(x: number, z: number, body: number, cap: number, label: number, name = 'salt shaker') {
+  // a real prop now: push it hard enough and it topples, and a tipped shaker spills (see world/mess.ts)
+  const s = 0.15, r = 6, h = 24, H = (h + 3) * s;
   const geo = vox(13, h + 4, 13, s, (xx, y, zz) => {
     const d = Math.hypot(xx - 6, zz - 6);
     if (y < h) {
@@ -88,9 +89,24 @@ function saltShaker(x: number, z: number, body: number, cap: number, label: numb
     if (y === h + 3 && (xx + zz) % 3 === 0) return 0x2a2a2e; // holes
     return cap;
   }, [6.5, 0, 6.5]);
-  const m = mesh(geo, MAT.gloss); m.position.set(x, 0, z); scene.add(m);
-  const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, (h + 3) * s / 2, z));
-  world.createCollider(RAPIER.ColliderDesc.cylinder((h + 3) * s / 2, r * s + 0.05).setCollisionGroups(grp(GR.STATIC, ALL)), b);
+  const o = new THREE.Group(); const m = mesh(geo, MAT.gloss); m.position.y = -H / 2; o.add(m);
+  return addProp({
+    name, kind: 'utensil', object: o, mass: 5, material: 'ceramic',
+    shapes: [RAPIER.ColliderDesc.cylinder(H / 2, r * s + 0.05)], spawn: { x, y: H / 2 + 0.02, z }, friction: 0.7, restitution: 0.05, angularDamping: 0.6,
+    data: { shaker: true, spill: name === 'salt shaker' ? 0xffffff : 0x4a4440, top: H / 2 },
+  });
+}
+/** a kitchen sponge: optional cleaning (drag or push it over a mess) */
+function makeSponge(x: number, z: number) {
+  const s = 0.1, nx = 16, ny = 6, nz = 11;
+  const geo = vox(nx, ny, nz, s, (xx, y, zz) => {
+    if (y >= ny - 2) return shade(0x3f9a5a, xx, y, zz, 0.06, 2, 2);         // the green scrubby side
+    return (xx * 7 + y * 3 + zz * 5) % 11 === 0 ? 0xe0b52e : shade(0xf6cf4a, xx, y, zz, 0.05, 2, 2);
+  }, [nx / 2, ny / 2, nz / 2]);
+  return addProp({
+    name: 'sponge', kind: 'utensil', object: mesh(geo), mass: 1.2, material: 'soft',
+    shapes: [RAPIER.ColliderDesc.cuboid(nx * s / 2, ny * s / 2, nz * s / 2)], spawn: { x, y: ny * s / 2 + 0.05, z }, friction: 0.5, angularDamping: 1.5,
+  });
 }
 function mixingBowl(x: number, z: number) {
   // big enough to swim in: rim 1.7 high, cooks can hop onto the rim and in, and hop back out
@@ -258,6 +274,7 @@ export function makeRollingPin(x: number, z: number, rotY = 0): Prop {
     shapes: [RAPIER.ColliderDesc.cylinder((L - 18) * s / 2, (r + 0.4) * s).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }),
       RAPIER.ColliderDesc.cylinder(L * s / 2, 0.27).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })],
     spawn: { x, y: r * s + 0.05, z, rotY }, friction: 0.9, restitution: 0.05, angularDamping: 0.15, linearDamping: 0.05,
+    grabPoints: [[0, 0, (L / 2 - 4.5) * s], [0, 0, -(L / 2 - 4.5) * s]],
   });
 }
 
@@ -304,14 +321,15 @@ export function buildKitchen() {
   decorTowel();
   decorCrumbs();
   saltShaker(-1.5, -7.2, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
-  saltShaker(0.6, -7.6, 0x6f6a66, 0xb9c0c8, 0xc4553a);
+  saltShaker(0.6, -7.6, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
+  makeSponge(-2.4, 5.2);
   const bowl = mixingBowl(10.8, 5.4);
   butterDish(0.5, 6.9);
   makeButter(0.5, 6.9);
   for (let i = 0; i < 4; i++) makeBlueberry(bowl.x + Math.cos(i * 1.7) * 1.2, bowl.z + Math.sin(i * 1.7) * 1.2);
   makeStrawberry(-4.2, 2.8, 0.4);
   makeStrawberry(-12.4, 6.4, 1.9);    // clear of the walk to the pan handle
-  makeTomato(-2.8, -4.6);
+  makeTomato(-0.8, -4.0);
   makeRollingPin(12.4, 2.4, 0);       // out of the toaster's landing zone
   makeWoodenSpoon(-4.6, 7.4, 0.2);
   // (the loaf now lives on the chopping station's bread board, see stations/chopping.ts)

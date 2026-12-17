@@ -9,6 +9,9 @@ import { buildBreakfast, stepBreakfast, postStepBreakfast, frameBreakfast, focus
 import { Cook, cooks } from './characters/cook';
 import { props } from './interact/props';
 import { tryGrab, grabForces } from './interact/grab';
+import { stepToss, tossLog } from './interact/toss';
+import { buildLift, stepLift, liftState } from './stations/lift';
+import { initMess, stepMess, messState } from './world/mess';
 import { initInput, updateTargets, onFirstTouch, fingerCount } from './input/touch';
 import { updateParticles, puff } from './fx/particles';
 import { updateDebris, kickDebris, debris } from './fx/debris';
@@ -30,7 +33,7 @@ document.body.prepend(renderer.domElement);
 initPads();
 buildKitchen();
 buildGiant();
-buildPlate(); initPlateAssist();
+buildPlate(); initPlateAssist(); initMess();
 buildBreakfast();
 buildChopping();
 buildToaster();
@@ -79,6 +82,9 @@ function step(dt: number) {
   }
   for (const c of cooks) tryGrab(c, dt);
   grabForces(dt);
+  stepToss(dt);
+  stepLift(dt);
+  stepMess(dt);
   sanitizeBodies();
   world.step();
   postStepBreakfast();
@@ -199,6 +205,7 @@ initOverlay(() => { started = true; showOrder(); });
     serving: recipeDebug.recipe.serving,
   }),
   chop: chopDebug, toasterDebug, PLATE, makeSlice, setToast, slices,
+  mess: messState, tosses: () => tossLog.slice(), lift: liftState,
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
 };
 // keep the live getters (a spread copies their value once)

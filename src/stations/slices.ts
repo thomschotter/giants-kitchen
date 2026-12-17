@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RAPIER } from '../physics/world';
 import { addProp, props, Prop } from '../interact/props';
+import { cooks } from '../characters/cook';
+import { addMess } from '../world/mess';
 import { mesh } from '../render/renderer';
 import { puff } from '../fx/particles';
 import { sfx } from '../audio/sfx';
@@ -16,7 +18,15 @@ const G = 10;                                   // butter grid per face (G x G)
 export interface SliceData { slice: true; toast: number; warm: number; butter: [Uint8Array, Uint8Array]; mask: Uint8Array; cells: number; tex: [THREE.DataTexture, THREE.DataTexture]; fresh?: boolean; edgeT?: number; bornT?: number; mat: THREE.MeshStandardMaterial; th: number; }
 export const slices: Prop[] = [];
 
-export function makeSlice(n: number, x: number, y: number, z: number, land?: { x: number; z: number }) {
+/** clear spots in front of the bread board, best first */
+export const SLICE_SPOTS = [{ x: 8.0, z: -2.6 }, { x: 5.0, z: -2.8 }, { x: 11.6, z: -0.6 }, { x: 8.2, z: 0.6 }];
+function freeSpot(self: Prop | null) {
+  const busy = (x: number, z: number) =>
+    props.some(p => p !== self && p.alive && !p.def.rail && p.def.name !== 'cutting board' && Math.hypot(p.body.translation().x - x, p.body.translation().z - z) < 2.3) ||
+    cooks.some(c => Math.hypot(c.pos.x - x, c.pos.z - z) < 2.0);
+  return SLICE_SPOTS.find(s => !busy(s.x, s.z)) ?? SLICE_SPOTS[0];
+}
+export function makeSlice(n: number, x: number, y: number, z: number, land?: { x: number; z: number } | true) {
   const th = n * 0.2;
   const o = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -48,7 +58,8 @@ export function makeSlice(n: number, x: number, y: number, z: number, land?: { x
     // flips off the board onto a clear spot in front of it, lying flat, where the cooks can reach it and the camera sees it
     // a scripted arc (kinematic), so the blade, the loaf and the cooks can't get in its way
     p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
-    flights.push({ p, from: new THREE.Vector3(x, y, z), to: new THREE.Vector3(land.x, th / 2 + 0.05, land.z), t: 0, T: 0.75 });
+    const spot = land === true ? freeSpot(p) : land;
+    flights.push({ p, from: new THREE.Vector3(x, y, z), to: new THREE.Vector3(spot.x, th / 2 + 0.05, spot.z), t: 0, T: 0.75, auto: land === true });
     p.noGrab = 0.8;
     d.fresh = false; d.bornT = 0;
   } else {
@@ -83,24 +94,44 @@ export function coverage(p: Prop) {
 
 // ---------------------------------------------------------------- spreading
 let butterProp: Prop | null = null;
+let lastSmear: { x: number; z: number } | null = null;
 const BUTTER_FULL = 110;
 let butterLeft = BUTTER_FULL;
 export const spread = { get butterLeft() { return butterLeft; } };
 const inv = new THREE.Quaternion(), lp = new THREE.Vector3();
-const flights: { p: Prop; from: THREE.Vector3; to: THREE.Vector3; t: number; T: number }[] = [];
+const flights: { p: Prop; from: THREE.Vector3; to: THREE.Vector3; t: number; T: number; auto: boolean; checked?: boolean; r0?: number }[] = [];
 const fqa = new THREE.Quaternion(), fax2 = new THREE.Vector3(0, 0, 1);
+// just landed: if it came down overlapping something, it is eased apart instead of being shot into the air
+const settling: { p: Prop; t: number }[] = [];
 function stepFlights(dt: number) {
+  for (let i = settling.length - 1; i >= 0; i--) {
+    const st = settling[i]; st.t -= dt;
+    if (!st.p.alive || st.t <= 0) { settling.splice(i, 1); continue; }
+    const v = st.p.body.linvel(), sp = Math.hypot(v.x, v.y, v.z);
+    if (sp > 2.5) st.p.body.setLinvel({ x: v.x * 2.5 / sp, y: v.y * 2.5 / sp, z: v.z * 2.5 / sp }, true);
+  }
   for (let i = flights.length - 1; i >= 0; i--) {
     const f = flights[i];
     if (!f.p.alive) { flights.splice(i, 1); continue; }
     f.t += dt; const u = Math.min(1, f.t / f.T);
+    // halfway: if a cook or something else has moved onto the landing spot, pick another one
+    if (f.auto && !f.checked && u > 0.5) {
+      f.checked = true;
+      const s = freeSpot(f.p);
+      if (Math.hypot(s.x - f.to.x, s.z - f.to.z) > 0.1) {
+        const p = f.p.body.translation();
+        f.r0 = u; f.from.set(p.x, p.y, p.z); f.to.set(s.x, f.to.y, s.z); f.t = 0; f.T = 0.5; f.auto = false;
+        continue;
+      }
+    }
     const y = f.from.y + (f.to.y - f.from.y) * u + 4 * 2.2 * u * (1 - u);
     f.p.body.setNextKinematicTranslation({ x: f.from.x + (f.to.x - f.from.x) * u, y, z: f.from.z + (f.to.z - f.from.z) * u });
     // tips from standing (just cut) to lying flat, cut face up
-    f.p.body.setNextKinematicRotation(fqa.setFromAxisAngle(fax2, Math.PI / 2 * u));
+    const r0 = f.r0 ?? 0; f.p.body.setNextKinematicRotation(fqa.setFromAxisAngle(fax2, Math.PI / 2 * (r0 + (1 - r0) * u)));
     if (u >= 1) {
       f.p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
       f.p.body.setLinvel({ x: 0, y: -0.5, z: 0 }, true); f.p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      settling.push({ p: f.p, t: 0.6 });
       flights.splice(i, 1);
     }
   }
@@ -118,6 +149,15 @@ export function stepSpreading(dt: number) {
   const b = butterProp;
   if (!b?.alive) return;
   const bt = b.body.translation();
+  // butter dragged along the bare table leaves a slippery smear
+  if (b.grabbers.size && bt.y < 0.75) {
+    if (!lastSmear || Math.hypot(bt.x - lastSmear.x, bt.z - lastSmear.z) > 1.1) {
+      const onSlice = slices.some(s => s.alive && Math.hypot(s.body.translation().x - bt.x, s.body.translation().z - bt.z) < 2.0);
+      const onDish = Math.hypot(bt.x - 0.5, bt.z - 6.9) < 1.6;
+      if (!onSlice && !onDish) { addMess('butter', bt.x, bt.z); butterLeft -= 1.5; }
+      lastSmear = { x: bt.x, z: bt.z };
+    }
+  }
   for (const s of slices) {
     if (!s.alive) continue;
     const d = s.def.data as SliceData;

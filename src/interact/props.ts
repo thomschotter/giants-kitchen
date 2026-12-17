@@ -17,6 +17,8 @@ export interface PropDef {
   material: Material;
   spawn: { x: number; y: number; z: number; rotY?: number; rot?: { x: number; y: number; z: number; w: number } };
   grabbable?: boolean;
+  /** handles: local points where cooks take hold (long utensils), so two cooks hold opposite ends */
+  grabPoints?: [number, number, number][];
   friction?: number;
   restitution?: number;
   angularDamping?: number;

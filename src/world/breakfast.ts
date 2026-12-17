@@ -14,6 +14,7 @@ import { ease, clamp } from '../core/math';
 import { CFG, CH } from '../config';
 import { giant, mouthWorld } from './giant';
 import { NEST } from './kitchen';
+import { addMess } from './mess';
 
 // The breakfast corner from the prototype: egg, spoon catapult, stove and pan, service bell.
 // (Version 0.2 turns this into the full Giant Breakfast recipe.)
@@ -210,7 +211,7 @@ function addSplat(x: number, y: number, z: number) {
   const m = new THREE.Mesh(splatGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.92 }));
   m.position.set(x, y + 0.01, z); m.rotation.y = Math.random() * 6; m.scale.setScalar(0.2); m.receiveShadow = true;
   scene.add(m); splats.push({ m, t: 0 });
-  if (splats.length > 5) { const o = splats.shift()!; scene.remove(o.m); (o.m.material as THREE.Material).dispose(); }
+  addMess('egg', x, z, { r: 1.25, mesh: m });     // the mess system owns it from now on (footprints, cleaning)
 }
 
 // ---------------------------------------------------------------- frying
@@ -432,8 +433,7 @@ export function frameBreakfast(dt: number) {
   for (let i = splats.length - 1; i >= 0; i--) {
     const s = splats[i]; s.t += dt;
     s.m.scale.setScalar(Math.min(1, 0.2 + s.t * 6));
-    if (s.t > 10) (s.m.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.92 - (s.t - 10) / 3);
-    if (s.t > 13) { scene.remove(s.m); (s.m.material as THREE.Material).dispose(); splats.splice(i, 1); }
+    if (s.t > 0.5) splats.splice(i, 1);           // grown: from here on it is just a mess on the table
   }
   // the giant watches the egg, the flying breakfast, or the bell when it's ready
   if (bellHint && Math.floor(timeAcc / 1.5) % 2) giant.lookAt = bellG.position;
