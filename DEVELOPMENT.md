@@ -76,6 +76,26 @@ QA's first verdict on 5b7535d was "not yet": two mess effects could not happen w
 - Not changed yet (QA's non-blocking notes): a carried toast standing on its edge drags along, the rolling pin's spot is
   boxed in at one end, a sugar cube lying on the butter can be grabbed instead of the butter.
 
+## QA round 2 fixes (0.3)
+
+QA's retest of 3a8809c: both mess fixes worked, but passing the butter was caught 0 of 4 in their toss scenario. I could
+not reproduce that exact failure (their scenario passed 2 of 2 on 3a8809c here, also with the CPU slowed 2.5×), but
+tracing their scenario on my side found real causes, fixed:
+
+- **A catch could be logged with nobody holding the item**: the catch grabbed the item where it was, up to 1.7 units
+  away, and the grab could find no hold point or be yanked out of the hands by the spring. Now a caught item is placed
+  in the catcher's hands (0.6 in front, hand height, stopped), the grab falls back to the item's middle, and
+  `caught: true` is only recorded when the catcher really holds it.
+- **No butter trail at the partner's feet** (within 3 units of the cook not holding it), and **a cook standing still
+  doesn't skate** (slips need a speed above 0.8), so a catcher waiting on a smear keeps its footing.
+- **Shaker stood back up** by moving the same physics body (position, rotation, speeds reset) instead of removing and
+  re-creating it, the path QA suspected in a one-off Rapier panic.
+- In QA's toss scenario the catcher waits at about (-4.5, 7.4), on top of the wooden spoon and near the sugar cubes. In
+  my runs of it (with a release log added), every remaining miss was Blue already holding the spoon or a sugar cube when
+  the pass arrived (a cook with full hands can't catch). Their scenario: 5 of 7 with the final build, the 2 misses both
+  that case.
+- Regression: `test/mess.mjs`, toss, lift pass; QA's `qa02-onetake.cjs` 1 of 1 (215 s, all six steps, 0 errors).
+
 ## Known issues (0.3)
 
 - Nothing in 0.3 has been tried on a real tablet: tossing in particular depends on how fast real flicks are

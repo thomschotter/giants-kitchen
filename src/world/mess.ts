@@ -78,7 +78,8 @@ export function stepMess(dt: number) {
     for (const m of live) {
       if (Math.hypot(p.x - m.x, p.z - m.z) > m.r * 0.9) continue;
       if (m.kind === 'egg') c.yolkT = 5;
-      if (m.kind === 'butter') { if (c.slipT <= 0) { messStats.slips++; emit('cook:slip', c); } c.slipT = 0.7; }
+      // only a cook on the move skates (one standing still, say waiting to catch a pass, keeps its footing)
+      if (m.kind === 'butter') { const v = c.body.linvel(); if (Math.hypot(v.x, v.z) < 0.8) continue; if (c.slipT <= 0) { messStats.slips++; emit('cook:slip', c); } c.slipT = 0.7; }
     }
     // yolky feet leave footprints for a while
     if (c.yolkT > 0) {
@@ -125,7 +126,16 @@ export function stepMess(dt: number) {
     }
     // lying down: a few little heaps, then the giant stands it back up
     d.lyingT = (d.lyingT ?? 0) + dt;
-    if (d.lyingT > 12 && !p.grabbers.size) { p.spawn(true); continue; }
+    if (d.lyingT > 12 && !p.grabbers.size) {
+      // stood back up where it lives: the same body is moved (no remove-and-recreate, which QA suspected of a Rapier panic)
+      const sp = p.def.spawn;
+      p.body.setTranslation({ x: sp.x, y: sp.y + 0.05, z: sp.z }, true);
+      p.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      p.prev = null; d.lyingT = 0;
+      puff(sp.x, 1, sp.z, { n: 8, color: 0xffffff, size: 0.15, spread: 1, up: 1, life: 0.6 });
+      continue;
+    }
     if ((d.spills ?? 0) >= 3) continue;
     d.spillT = (d.spillT ?? 0.6) - dt;
     if (d.spillT > 0) continue;

@@ -55,9 +55,13 @@ export function stepToss(dt: number) {
     if (!k || !k.ctrl || k.grab || k.rescuing || k.tumble > 0) continue;
     const t = f.p.body.translation(), c = k.pos;
     if (Math.hypot(t.x - c.x, t.z - c.z) < 1.7 && t.y < c.y + 2.2 && f.p.noGrab <= 0) {
-      const v = f.p.body.linvel();
-      f.p.body.setLinvel({ x: v.x * 0.2, y: Math.max(0, v.y * 0.2), z: v.z * 0.2 }, true);
+      // into the catcher's hands: caught up to 1.7 away, it used to be grabbed out there and could be yanked straight
+      // back out of their grip by the spring (QA 0.3: "caught: true", yet the catcher ended up holding nothing)
+      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 1;
+      f.p.body.setTranslation({ x: c.x + dx / d * 0.6, y: c.y + 0.73 * CFG.cookScale, z: c.z + dz / d * 0.6 }, true);
+      f.p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); f.p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       attach(k, f.p);
+      if ((k.grab as { prop: unknown } | null)?.prop !== f.p) continue;   // (attach can find no hold: then it isn't a catch)
       f.entry.caught = true;
       flying.splice(i, 1);
       sfx.hup(k.pitch);

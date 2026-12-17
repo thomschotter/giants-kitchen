@@ -81,7 +81,8 @@ export function attach(c: Cook, p: Prop) {
       if (d < bd) { bd = d; best = pr.point; }
     }
   }
-  if (!best) return;
+  // nothing found (a collider not yet moved to a body that was just teleported, e.g. a caught pass): hold it by its middle
+  if (!best) best = { x: et.x, y: et.y, z: et.z };
   q.set(-r.x, -r.y, -r.z, r.w);
   const local = new THREE.Vector3(best.x - et.x, best.y - et.y, best.z - et.z).applyQuaternion(q);
   c.grab = { prop: p, local, reach: Math.min(0.95, Math.max(0.5, Math.hypot(best.x - ct.x, best.z - ct.z))) };

@@ -154,7 +154,9 @@ export function stepSpreading(dt: number) {
     if (!lastSmear || Math.hypot(bt.x - lastSmear.x, bt.z - lastSmear.z) > 1.8) {
       const onSlice = slices.some(s => s.alive && Math.hypot(s.body.translation().x - bt.x, s.body.translation().z - bt.z) < 2.0);
       const onDish = Math.hypot(bt.x - 0.5, bt.z - 6.9) < 1.6;
-      if (!onSlice && !onDish) { addMess('butter', bt.x, bt.z); butterLeft -= 1.5; }
+      // and none at the other cook's feet (a pass to them shouldn't leave them skating where they wait to catch)
+      const nearPartner = cooks.some(c => !b.grabbers.has(c) && Math.hypot(c.pos.x - bt.x, c.pos.z - bt.z) < 3);
+      if (!onSlice && !onDish && !nearPartner) { addMess('butter', bt.x, bt.z); butterLeft -= 1.5; }
       lastSmear = { x: bt.x, z: bt.z };
     }
   }
