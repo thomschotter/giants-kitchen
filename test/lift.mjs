@@ -8,10 +8,10 @@ await t.wait(5000);
 const L = () => t.page.evaluate(() => __gk.lift());
 const C = () => t.page.evaluate(() => __gk.cooks.map(c => [+c.pos.x.toFixed(2), +c.pos.y.toFixed(2), +c.pos.z.toFixed(2), c.grab?.prop.def.name ?? null]));
 console.log('start', JSON.stringify(await L()), JSON.stringify(await C()));
-await F.path(0, [[3, -3], [0, -7.1], [-3.3, -7.3], [-4.45, -7.8]], 5000);
+await F.path(0, [[3, -3.6], [-1.2, -3.6], [-3.9, -4.3], [-3.85, -6.4], [-3.85, -7.9]], 5500);
 await F.arrive(0, 0.6, 8000); await t.wait(800);
 console.log('red on lift', JSON.stringify(await L()), JSON.stringify((await C())[0]));
-await F.path(1, [[-2.6, -5.4]], 2500);
+await F.path(1, [[-1.7, -5.3]], 2500);
 await F.arrive(1, 0.8, 6000); await t.wait(3500);
 console.log('blue on pad', JSON.stringify(await L()), JSON.stringify((await C())[1]));
 // red reaches over to the parsley

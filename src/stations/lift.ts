@@ -12,9 +12,9 @@ import { sfx } from '../audio/sfx';
 // One cook stands on the brass pad and holds it down; while it is held, the lift platform beside the spice shelf
 // rises. The other cook (or anything put on the platform) rides up to the shelf, where the garnish lives.
 // Step off the pad and the lift sinks back down, gently. Garnish on the plate makes the giant very happy.
-export const SHELF = { x: -6.6, z: -7.8, hx: 1.25, hz: 1.3, top: 3.2 };
-export const LIFT = { x: -4.45, z: -7.8, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
-export const LIFT_PAD = { x: -2.6, z: -5.4 };
+export const SHELF = { x: -6.0, z: -7.9, hx: 1.25, hz: 1.05, top: 3.2 };
+export const LIFT = { x: -3.85, z: -7.9, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
+export const LIFT_PAD = { x: -1.7, z: -5.3 };
 export const lift = { y: LIFT.low, held: false, rides: 0, heldBy: null as number | null };
 let body: RAPIER.RigidBody, g: THREE.Group, pad: Pad;
 export const garnish: Prop[] = [];
@@ -55,7 +55,7 @@ export function buildLift() {
   pad = makePad({ x: LIFT_PAD.x, z: LIFT_PAD.z, hx: 0.55, hz: 0.5, top: 1.3, down: 0.75, color: 0xb8892e, knob: 0xe0b552, onPress: (c) => press(c) });
   padPost(pad, 0x7a5a24);
   // garnish on the shelf
-  garnish.push(makeParsley(SHELF.x - 0.5, SHELF.z + 0.55), makeCherryTomato(SHELF.x - 0.5, SHELF.z - 0.7));
+  garnish.push(makeParsley(SHELF.x - 0.5, SHELF.z + 0.45), makeCherryTomato(SHELF.x - 0.55, SHELF.z - 0.55));
 }
 
 function press(c: Cook) {
