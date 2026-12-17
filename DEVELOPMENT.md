@@ -19,7 +19,7 @@ Goal from the brief: make cooperation genuinely enjoyable for two non-gamers.
   shelf top (about 2.5 s); step off and it sinks back. The other cook rides up, picks up parsley or a cherry tomato and
   tosses it down. A low lip keeps the garnish from rolling off the shelf. This is the first mechanism that needs one
   cook to hold while the other acts.
-- **Mess system** (`src/world/mess.ts`): splatted eggs, butter rubbed on the bare table, salt and pepper spilled from
+- **Mess system** (`src/world/mess.ts`): splatted eggs, butter carried over the bare table, salt and pepper spilled from
   a toppled shaker, crumbs from chopping and squashed fruit become mess spots (each kind capped). Walking through egg
   leaves yellow footprints for a few seconds (they fade). Butter makes a cook skate (weak steering for 0.7 s, no fall).
   Push or carry the **sponge** across a mess to clean it. Mess only feeds a playful **mess rating** on the summary card
@@ -53,6 +53,29 @@ Goal from the brief: make cooperation genuinely enjoyable for two non-gamers.
   riders, rides, pad state, garnish on shelf and positions), `hints()` (per cook: grab/hop/none, target, settle 0–1),
   `giantLog()` (every reaction: time, event, mood, line, including the serving verdict).
 
+## QA round 1 fixes (0.3)
+
+QA's first verdict on 5b7535d was "not yet": two mess effects could not happen with fingers only. Fixed:
+
+- **Butter slip**: the smear needed the held butter below y 0.75, but a carried butter rides at 1.2–1.35. Now butter
+  carried over the bare table (not over a slice or its dish) leaves a buttery trail, one spot every 1.8 units, and a
+  cook running over it skates.
+- **Salt spill**: the heavy-based shakers could not be tipped by a cook. Now a shaker topples when a cook runs into it
+  (moving toward it faster than 1.2 units/s within 2 units) or drags it more than 0.6 units. A shaker leaning on
+  something (up below 0.7) counts as tipped. It spills up to 3 little heaps, and after 12 s on its side the giant
+  stands it back up (it drops back in at its spot).
+- New finger-only test `test/mess.mjs`: Red carries the butter across the table (trail appears), Blue runs across the
+  trail (slip), Blue runs into the salt shaker (topples, spills; up to 3 tries), Red grabs and pulls the pepper shaker
+  (topples, spills). **Pass 4 of 4.**
+- QA's heads-up about `fingers.mjs` `lift()`: checked with two fingers down. Sending `touchEnd` naming only the lifted
+  point releases exactly that cook and the other stays down (a test that lifts Red, moves Blue, re-presses Red, then
+  lifts Blue showed the right cook released each time). Sending the remaining points instead released the wrong
+  finger, so the driver keeps naming the lifted point. `liftAll()` no longer errors when no finger is down.
+- Regression after the fixes: QA's `qa02-onetake.cjs` 2 of 2 (204 s and 199 s, all six steps, 0 errors); toss, lift,
+  hints, plate, serve pass.
+- Not changed yet (QA's non-blocking notes): a carried toast standing on its edge drags along, the rolling pin's spot is
+  boxed in at one end, a sugar cube lying on the butter can be grabbed instead of the butter.
+
 ## Known issues (0.3)
 
 - Nothing in 0.3 has been tried on a real tablet: tossing in particular depends on how fast real flicks are
@@ -81,7 +104,8 @@ Protocol. Timings and feel are **not** representative of a tablet.
 | A cook holding a pad stays on it for 6 s with the camera moving | Pass (was drifting off before the fix) |
 | Plate carry (`test/plate.mjs`), pan flip (`test/flip.mjs`), serve (`test/serve.mjs`) regressions | Pass (flip 4 of 4 in the last run, see known issues) |
 | Mess: salt spill from a toppled shaker counted, rating shown on the summary card | Pass (seen while the shakers were placed badly; they now stand) |
-| Sponge cleaning, egg footprints, butter slip | Implemented, **not covered by an automated test yet** |
+| Butter slip and shaker spills with fingers only (`test/mess.mjs`, after QA round 1) | Pass 4 of 4 |
+| Sponge cleaning, egg footprints | Implemented; QA checked both; no automated test of my own yet |
 | No page errors in any run above | Pass |
 | Real tablet, real fingers, sound, 60 fps on device | **Not tested** |
 

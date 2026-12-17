@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene } from '../render/renderer';
 import { cooks } from '../characters/cook';
-import { props } from '../interact/props';
+import { props, type Prop } from '../interact/props';
 import { on, emit } from '../core/events';
 import { puff } from '../fx/particles';
 import { sfx } from '../audio/sfx';
@@ -61,6 +61,14 @@ export function resetMessStats() { messStats.made = {}; messStats.cleaned = 0; m
 const q = new THREE.Quaternion(), up = new THREE.Vector3();
 const lastPrint = cooks.map(() => new THREE.Vector3(1e9, 0, 0));
 let sponge: (typeof props)[number] | null = null;
+/** start a shaker toppling toward (dx, dz) */
+function tip(p: Prop, dx: number, dz: number) {
+  const w = p.body.angvel();
+  if (Math.hypot(w.x, w.z) > 1) return;
+  p.body.setAngvel({ x: dz * 2.6, y: 0, z: -dx * 2.6 }, true);
+  sfx.tap?.();
+  emit('shaker:tipped', { prop: p });
+}
 export function stepMess(dt: number) {
   for (const m of live) m.t += dt;
   // cooks walking through messes
@@ -96,10 +104,32 @@ export function stepMess(dt: number) {
     if (!p.alive || !p.def.data?.shaker) continue;
     const r = p.body.rotation(); q.set(r.x, r.y, r.z, r.w); up.set(0, 1, 0).applyQuaternion(q);
     const d = p.def.data;
-    if (up.y > 0.45) { d.spillT = 0.6; continue; }
+    if (up.y > 0.7) {   // (leaning against something counts as tipped too)
+      d.spillT = 0.6; d.spills = 0; d.lyingT = 0;
+      // it is tall and top-heavy for a tiny cook: bump into it at a run, or drag it, and over it goes
+      {
+        const t = p.body.translation();
+        for (const c of cooks) {
+          if (c.rescuing) continue;
+          const v = c.body.linvel(), dx = t.x - c.pos.x, dz = t.z - c.pos.z, dd = Math.hypot(dx, dz) || 1;
+          const toward = (v.x * dx + v.z * dz) / dd;
+          const held = c.grab?.prop === p;
+          if (held && d.grabFrom === undefined) d.grabFrom = { x: t.x, z: t.z };
+          const dragged = held && Math.hypot(t.x - d.grabFrom.x, t.z - d.grabFrom.z) > 0.6;
+          if (dragged) tip(p, -dx / dd, -dz / dd);                    // pulled over toward the cook
+          else if (!held && dd < 2.0 && toward > 1.2) tip(p, dx / dd, dz / dd);   // knocked over by a running cook
+        }
+        if (!p.grabbers.size) d.grabFrom = undefined;
+      }
+      continue;
+    }
+    // lying down: a few little heaps, then the giant stands it back up
+    d.lyingT = (d.lyingT ?? 0) + dt;
+    if (d.lyingT > 12 && !p.grabbers.size) { p.spawn(true); continue; }
+    if ((d.spills ?? 0) >= 3) continue;
     d.spillT = (d.spillT ?? 0.6) - dt;
     if (d.spillT > 0) continue;
-    d.spillT = 1.6;
+    d.spillT = 1.6; d.spills = (d.spills ?? 0) + 1;
     const t = p.body.translation(), sx = t.x + up.x * (d.top + 0.4), sz = t.z + up.z * (d.top + 0.4);
     if (live.some(m => m.kind === 'salt' && Math.hypot(m.x - sx, m.z - sz) < 0.6)) continue;
     addMess('salt', sx, sz, { r: 0.6 + Math.random() * 0.3, color: d.spill });

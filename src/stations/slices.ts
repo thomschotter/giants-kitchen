@@ -149,9 +149,9 @@ export function stepSpreading(dt: number) {
   const b = butterProp;
   if (!b?.alive) return;
   const bt = b.body.translation();
-  // butter dragged along the bare table leaves a slippery smear
-  if (b.grabbers.size && bt.y < 0.75) {
-    if (!lastSmear || Math.hypot(bt.x - lastSmear.x, bt.z - lastSmear.z) > 1.1) {
+  // butter carried low over the bare table leaves a slippery trail (not over a slice or its dish)
+  if (b.grabbers.size && bt.y < 1.6) {   // (a carried butter rides at about 1.2-1.35: QA 0.3 found 0.75 was never reached)
+    if (!lastSmear || Math.hypot(bt.x - lastSmear.x, bt.z - lastSmear.z) > 1.8) {
       const onSlice = slices.some(s => s.alive && Math.hypot(s.body.translation().x - bt.x, s.body.translation().z - bt.z) < 2.0);
       const onDish = Math.hypot(bt.x - 0.5, bt.z - 6.9) < 1.6;
       if (!onSlice && !onDish) { addMess('butter', bt.x, bt.z); butterLeft -= 1.5; }

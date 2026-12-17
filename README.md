@@ -43,8 +43,8 @@ Hold the tablet flat, landscape, one player on each long side. **Red** sits on t
 - **The garnish lift**: one cook stands on the brass pad and stays there; the lift beside the tall shelf rises. The
   other cook rides it up, picks up the parsley or the cherry tomato and tosses it down. Step off the pad and the lift
   comes back down. Garnish on the plate makes the giant very happy.
-- **Mess**: splatted egg leaves yellow footprints, butter rubbed on the bare table is slippery, a knocked-over salt or
-  pepper shaker spills. Push or carry the sponge over a mess to clean it. Mess is never a penalty: the summary card
+- **Mess**: splatted egg leaves yellow footprints, butter carried over the bare table leaves a slippery trail, and a
+  salt or pepper shaker you run into or drag topples and spills. Push or carry the sponge over a mess to clean it. Mess is never a penalty: the summary card
   just gives the kitchen a mess rating.
 - **The giant watches**: he cheers catches, giggles at slips, thanks you for tidying, and comments on the plate
   (egg on toast or side by side, garnish, toast colour, butter).

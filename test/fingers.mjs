@@ -22,13 +22,14 @@ export function fingers(t) {
     }
   }
   async function lift(i) {
-    // CDP: a touchEnd lists the points that are lifted; the others stay down
+    // CDP: touchPoints lists the points still on the glass after the event; any point missing from it is released
+    // (QA 0.3: the old version named the lifted point, which kept it down whenever another finger was down)
     const id = i + 1, p = active.get(id);
     if (!p) return;
     active.delete(id);
-    await t.touch('touchEnd', [{ x: p.x, y: p.y, id }]);
+    await t.touch('touchEnd', [{ ...p, id }]);
   }
-  async function liftAll() { active.clear(); await t.touch('touchEnd', []); }
+  async function liftAll() { if (!active.size) return; active.clear(); await t.touch('touchEnd', []); }
   /** wait (up to ms) until cook i is within tol of its finger */
   async function arrive(i, tol = 1.0, ms = 8000) {
     const t0 = Date.now(), [x, z] = last.get(i + 1);
