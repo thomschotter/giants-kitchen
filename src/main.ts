@@ -20,7 +20,7 @@ import { initPads, stepPads } from './stations/pad';
 import { buildChopping, stepChopping, chopDebug } from './stations/chopping';
 import { buildToaster, stepToaster, toasterDebug } from './stations/toaster';
 import { buildPlate, PLATE, initPlateAssist } from './stations/plate';
-import { slices, stepSpreading, coverage, spread, TOAST, makeSlice, setToast } from './stations/slices';
+import { freshSlices, slices, stepSpreading, coverage, spread, TOAST, makeSlice, setToast } from './stations/slices';
 import { initRecipe, stepRecipe, showOrder, recipeDebug } from './recipes/recipe';
 
 await initPhysics();
@@ -167,6 +167,7 @@ function frame(now: number) {
     for (const c of cooks) focus.push(c.parts.root.position.clone());
     for (const p of props) if (p.alive && p.grabbers.size) focus.push(p.object.position.clone());
     focusPoints(focus);
+    for (const s of freshSlices()) { const t = s.body.translation(); focus.push(new THREE.Vector3(t.x, 0, t.z)); }   // new slices and popped toast stay in view
   }
   frameCamera(focus, dt);
   shakeT = Math.max(0, shakeT - dt);

@@ -24,7 +24,11 @@ export function targetedProp(c: Cook): Prop | null {
     for (const col of p.cols) {
       const pr = col.projectPoint({ x: c.target.x, y: c.target.y, z: c.target.z }, true);
       if (!pr) continue;
-      const d = pr.isInside ? 0 : Math.hypot(pr.point.x - c.target.x, pr.point.z - c.target.z);
+      let d = pr.isInside ? 0 : Math.hypot(pr.point.x - c.target.x, pr.point.z - c.target.z);
+      // with a slice and the loaf both under the finger, the slice wins (the loaf only slides on its rail anyway)
+      if (p.def.data?.slice) d -= 0.3; else if (p.def.rail) d += 0.3;
+      // ties (finger inside two things at once) go to the one whose middle is nearer the finger
+      const ct = p.body.translation(); d += 0.08 * Math.hypot(ct.x - c.target.x, ct.z - c.target.z);
       if (d < bd) { bd = d; best = p; }
     }
   }
@@ -33,7 +37,8 @@ export function targetedProp(c: Cook): Prop | null {
 
 export function tryGrab(c: Cook, dt: number) {
   // how fast the finger is moving: a finger sweeping past something on the way somewhere should not pick it up
-  const sp = c.target.distanceTo(c.lastAim) / dt; c.lastAim.copy(c.target);
+  // measured from the finger's own motion on the glass, so a still finger counts as still while the camera glides
+  const sp = c.fingerMove / dt; c.fingerMove = 0; c.lastAim.copy(c.target);
   c.aimSpeed += (Math.min(sp, 30) - c.aimSpeed) * Math.min(1, dt * 12);
   if (c.grab || !c.ctrl || c.tumble > 0 || !c.grounded || c.hopCD > 0 || c.rescuing) { c.aimT = 0; return; }
   // a finger on a lever or pad means "hop on it": never pick up the strawberry lying next to it instead

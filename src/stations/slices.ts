@@ -13,10 +13,10 @@ import { breadGeo, breadFace } from './chopping';
 export const TOAST = ['bread', 'golden', 'dark', 'burnt'] as const;
 const TINT = [new THREE.Color(1, 1, 1), new THREE.Color(1.0, 0.78, 0.5), new THREE.Color(0.78, 0.52, 0.3), new THREE.Color(0.34, 0.25, 0.2)];
 const G = 10;                                   // butter grid per face (G x G)
-export interface SliceData { slice: true; toast: number; warm: number; butter: [Uint8Array, Uint8Array]; mask: Uint8Array; cells: number; tex: [THREE.DataTexture, THREE.DataTexture]; fresh?: boolean; edgeT?: number; mat: THREE.MeshStandardMaterial; th: number; }
+export interface SliceData { slice: true; toast: number; warm: number; butter: [Uint8Array, Uint8Array]; mask: Uint8Array; cells: number; tex: [THREE.DataTexture, THREE.DataTexture]; fresh?: boolean; edgeT?: number; bornT?: number; mat: THREE.MeshStandardMaterial; th: number; }
 export const slices: Prop[] = [];
 
-export function makeSlice(n: number, x: number, y: number, z: number) {
+export function makeSlice(n: number, x: number, y: number, z: number, land?: { x: number; z: number }) {
   const th = n * 0.2;
   const o = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -37,15 +37,25 @@ export function makeSlice(n: number, x: number, y: number, z: number) {
     plane.position.x = side * (th / 2 + 0.02);
     o.add(plane);
   }
-  const data: SliceData = { slice: true, toast: 0, warm: 0, butter, mask, cells, tex: tex as any, mat, th };
+  const d: SliceData = { slice: true, toast: 0, warm: 0, butter, mask, cells, tex: tex as any, mat, th };
+  const data = d;
   const p = addProp({
     name: 'bread slice', kind: 'ingredient', object: o, mass: 3, material: 'soft',
     shapes: [RAPIER.ColliderDesc.cuboid(th / 2, 1.45, 1.6)],
     spawn: { x, y, z, rot: { x: 0, y: 0, z: Math.sin(-0.18), w: Math.cos(-0.18) } }, friction: 0.9, restitution: 0.05, angularDamping: 0.8, data,
   });
-  // topples over onto the board, away from the knife
-  p.body.setAngvel({ x: 0, y: 0, z: -4.5 }, true);
-  p.body.setLinvel({ x: 0.4, y: 1.0, z: 0 }, true);   // a gentle push, so it stays on the board
+  if (land) {
+    // flips off the board onto a clear spot in front of it, lying flat, where the cooks can reach it and the camera sees it
+    // a scripted arc (kinematic), so the blade, the loaf and the cooks can't get in its way
+    p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    flights.push({ p, from: new THREE.Vector3(x, y, z), to: new THREE.Vector3(land.x, th / 2 + 0.05, land.z), t: 0, T: 0.75 });
+    p.noGrab = 0.8;
+    d.fresh = false; d.bornT = 0;
+  } else {
+    // topples over onto the board, away from the knife
+    p.body.setAngvel({ x: 0, y: 0, z: -4.5 }, true);
+    p.body.setLinvel({ x: 0.4, y: 1.0, z: 0 }, true);
+  }
   slices.push(p);
   return p;
 }
@@ -73,16 +83,36 @@ export function coverage(p: Prop) {
 
 // ---------------------------------------------------------------- spreading
 let butterProp: Prop | null = null;
-const BUTTER_FULL = 70;
+const BUTTER_FULL = 110;
 let butterLeft = BUTTER_FULL;
 export const spread = { get butterLeft() { return butterLeft; } };
 const inv = new THREE.Quaternion(), lp = new THREE.Vector3();
+const flights: { p: Prop; from: THREE.Vector3; to: THREE.Vector3; t: number; T: number }[] = [];
+const fqa = new THREE.Quaternion(), fax2 = new THREE.Vector3(0, 0, 1);
+function stepFlights(dt: number) {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    const f = flights[i];
+    if (!f.p.alive) { flights.splice(i, 1); continue; }
+    f.t += dt; const u = Math.min(1, f.t / f.T);
+    const y = f.from.y + (f.to.y - f.from.y) * u + 4 * 2.2 * u * (1 - u);
+    f.p.body.setNextKinematicTranslation({ x: f.from.x + (f.to.x - f.from.x) * u, y, z: f.from.z + (f.to.z - f.from.z) * u });
+    // tips from standing (just cut) to lying flat, cut face up
+    f.p.body.setNextKinematicRotation(fqa.setFromAxisAngle(fax2, Math.PI / 2 * u));
+    if (u >= 1) {
+      f.p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      f.p.body.setLinvel({ x: 0, y: -0.5, z: 0 }, true); f.p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      flights.splice(i, 1);
+    }
+  }
+}
 export function stepSpreading(dt: number) {
+  stepFlights(dt);
   butterProp ??= props.find(p => p.def.name === 'butter') ?? null;
   for (const s of slices) {
     if (!s.alive) continue;
     const d = s.def.data as SliceData;
     d.warm = Math.max(0, d.warm - dt);
+    if (d.bornT !== undefined) d.bornT += dt;
     flop(s, d, dt);
   }
   const b = butterProp;
@@ -104,7 +134,7 @@ export function stepSpreading(dt: number) {
     // the edge of the butter counts too: clamp to the nearest cell of the face
     const ci = Math.max(0, Math.min(G - 1, Math.floor((lp.y + 1.5) / 3 * G))), cj = Math.max(0, Math.min(G - 1, Math.floor((lp.z + 1.6) / 3.2 * G)));
     const grid = d.butter[side > 0 ? 0 : 1];
-    const rad = held ? 1 : 0;
+    const rad = held ? 2 : 0;          // a generous knife-wide smear
     let added = 0;
     for (let i = ci - rad; i <= ci + rad; i++) for (let j = cj - rad; j <= cj + rad; j++) {
       if (i < 0 || j < 0 || i >= G || j >= G) continue;
@@ -138,7 +168,7 @@ function flop(s: Prop, d: SliceData, dt: number) {
   const r = s.body.rotation(); q.set(r.x, r.y, r.z, r.w);
   ax.set(1, 0, 0).applyQuaternion(q);
   // a slice lying flat stays put (like bread sticking to the table) so a cook scrubbing butter over it doesn't shove it away
-  s.body.setLinearDamping(Math.abs(ax.y) > 0.8 && Math.abs(v.y) < 0.5 ? 8 : 0);
+  s.body.setLinearDamping(Math.abs(ax.y) > 0.8 && Math.abs(v.y) < 0.5 ? 25 : 0);
   if (Math.abs(ax.y) > 0.8 || Math.hypot(v.x, v.y, v.z) > 0.4 || Math.hypot(w.x, w.y, w.z) > 0.6) { d.edgeT = 0; return; }
   d.edgeT = (d.edgeT ?? 0) + dt;
   if (d.edgeT < 0.5) return;
@@ -163,3 +193,8 @@ function paint(d: SliceData, f: 0 | 1) {
 }
 /** forget slices that were eaten */
 export function dropSlice(p: Prop) { const i = slices.indexOf(p); if (i >= 0) slices.splice(i, 1); }
+
+/** slices the players will want to see: new ones, not yet picked up (for the camera) */
+export function freshSlices() {
+  return slices.filter(s => s.alive && !s.grabbers.size && ((s.def.data as SliceData).bornT ?? 99) < 8);
+}

@@ -40,10 +40,10 @@ Hold the tablet flat, landscape, one player on each long side. **Red** sits on t
 
 The recipe strip on the left shows the six steps; each one ticks when it happens.
 
-1. **Crack an egg**: two cooks carry the egg into the bowl of the big spoon; one hops on the far end of the spoon
-   handle and the egg flies into the pan.
+1. **Crack an egg**: two cooks carry the egg to the big spoon and let go; it rolls into the bowl. One cook hops on
+   the spoon handle (away from the pivot) and the egg flies into the pan.
 2. **Slice bread**: push the loaf along the bread board until its end sticks out under the knife, then hop on the
-   knife lever. Keep clear of the blade.
+   knife lever. Keep clear of the blade. The slice flips off onto the table in front of the board.
 3. **Toast it**: carry the slice to the toaster and let go anywhere near it; it slides in. Hop on the toaster lever.
    It pops out after a few seconds. Toast it again for darker toast.
 4. **Butter it**: one cook carries the butter from its dish and drags it back and forth across the toast. The cook

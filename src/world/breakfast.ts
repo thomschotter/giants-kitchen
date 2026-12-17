@@ -34,7 +34,28 @@ const inBowl = (p: { x: number; y: number; z: number }) => Math.abs(p.x - BOWL.x
 const onHandle = (p: { x: number; z: number }, feet: number) => { const tip = spoonLocal(-3.5, 0, SP.rest); return p.x < SP.px - 1.2 && p.x > tip.x - 0.4 && Math.abs(p.z) < 0.7 && feet > 0.85; };
 
 // ---------------------------------------------------------------- build
+/** let go of the egg close to the spoon and it rolls into the bowl (same friendly assist as the toaster and the plate) */
+function initSpoonAssist() {
+  on('cook:release', ({ prop }: { prop: Prop }) => {
+    if (prop !== egg || !egg.alive || egg.grabbers.size || SP.state !== 'rest') return;
+    const t = egg.body.translation();
+    if (inBowl(t)) return;
+    const d = Math.hypot(t.x - BOWL.x, t.z);
+    if (d > 3.4 || t.y > BOWL.y + 4) return;
+    launchTo(egg.body, BOWL.x, BOWL.y + 0.9, 0, 0.5);
+    egg.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    egg.safe = Math.max(egg.safe, 1.5);
+    // over the heads of the cooks who carried it (and anyone standing in the bowl)
+    egg.setGroups(ALL & ~GR.COOK); ghosts.push({ prop: egg, t: 0.6 });
+    // anyone standing in the bowl hops out to make room
+    for (const c of cooks) {
+      const p = c.pos;
+      if (!c.rescuing && inBowl({ x: p.x, y: c.groundY, z: p.z })) c.doHop(BOWL.x + 0.4, p.z >= 0 ? 2.3 : -2.3, 0, 0.8);
+    }
+  });
+}
 export function buildBreakfast() {
+  initSpoonAssist();
   // stove
   fixedBox(STOVE.hw, STOVE.h / 2, STOVE.hw, STOVE.x, STOVE.h / 2, STOVE.z);
   {
@@ -244,8 +265,9 @@ export function fireSpoon(by: Cook | null) {
     // stomping the outer half of the handle gives full power; nearer the fulcrum it falls short
     const bp = by ? by.pos : { x: SP.px - 3 };
     const lx = (SP.px - bp.x) / Math.cos(SP.rest);
-    const power = clamp((lx - 1.3) / (2.4 - 1.3), 0.3, 1) * (0.97 + Math.random() * 0.06);
-    const ex = (p.x - BOWL.x) * 1.4, ez = p.z * 2 + (Math.random() - 0.5) * 0.4;
+    const power = clamp((lx - 1.2) / (1.9 - 1.2), 0.3, 1) * (0.97 + Math.random() * 0.06);   // full power over most of the handle
+    // where the egg sits in the bowl nudges the aim a little, but a full stomp always lands in the pan
+    const ex = clamp((p.x - BOWL.x) * 0.5, -0.4, 0.4), ez = clamp(p.z * 0.6, -0.45, 0.45) + (Math.random() - 0.5) * 0.3;
     const tx = BOWL.x + (PAN.x + ex - BOWL.x) * power;
     const v = launchTo(egg.body, tx, power > 0.9 ? PAN.y + 1.2 : 0.9, PAN.z + ez * power, 0.55 + 0.5 * power);
     egg.body.setAngvel({ x: (Math.random() - 0.5) * 6, y: 0, z: 4 + Math.random() * 3 }, true);

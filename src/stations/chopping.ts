@@ -11,6 +11,7 @@ import { emit } from '../core/events';
 import { ease } from '../core/math';
 import { makePad, padPost, Pad } from './pad';
 import { makeSlice } from './slices';
+const SLICE_SPOTS = [{ x: 8.0, z: -2.6 }, { x: 5.0, z: -2.8 }, { x: 11.6, z: -0.6 }];
 
 // Chopping station: the loaf sits on a bread board with a rail, so it only slides lengthwise.
 // One cook (or both) pushes the loaf under the big knife; the other hops on the lever and the knife drops.
@@ -122,7 +123,9 @@ function cut() {
     if (over >= 0.4) {
       const n = Math.max(3, Math.min(4, Math.round(Math.min(over, 0.8) / S)));
       const th = n * S, left = t.x - L / 2, rest = Math.round((L - th) / S);
-      makeSlice(n, KX + th / 2 + 0.03, BOARD.h + 1.5 + 0.02, BOARD.z);
+      // land it on the first clear spot in front of the board (cooks' side, on screen)
+      const spot = SLICE_SPOTS.find(sp => !props.some(p => p.alive && p !== loaf && p.def.data?.slice && Math.hypot(p.body.translation().x - sp.x, p.body.translation().z - sp.z) < 2.4)) ?? SLICE_SPOTS[0];
+      makeSlice(n, KX + th / 2 + 0.03, BOARD.h + 1.5 + 0.02, BOARD.z, spot);
       chop.slices++; chop.lastThickness = th;
       emit('bread:sliced', { thickness: th });
       if (rest * S < 1.2) {

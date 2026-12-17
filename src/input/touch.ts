@@ -8,8 +8,8 @@ import { unlockAudio } from '../audio/sfx';
 // (and a stray third or fourth finger) never interfere. Each finger drives one cook;
 // the cook walks toward wherever that finger is, and grabs what it's dragged onto.
 interface Drive { c: Cook; ox: number; oz: number; }
-const drives = new Map<number, { list: Drive[]; x: number; y: number }>();
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CH), tmp = new THREE.Vector3();
+const drives = new Map<number, { list: Drive[]; x: number; y: number; px?: number; py?: number }>();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CH), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 let el: HTMLElement;
 let onFirst: (() => void) | null = null;
 export const onFirstTouch = (f: () => void) => { onFirst = f; };
@@ -55,7 +55,7 @@ function down(e: PointerEvent) {
   if (!list.length) return;
   try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   for (const d of list) { d.c.ctrl = true; d.c.sticky = false; d.c.target.set(w.x + d.ox, w.y, w.z + d.oz); }
-  drives.set(e.pointerId, { list, x: e.clientX, y: e.clientY });
+  drives.set(e.pointerId, { list, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY });
 }
 function move(e: PointerEvent) {
   const d = drives.get(e.pointerId);
@@ -80,7 +80,11 @@ export function releaseAll() {
 export function updateTargets() {
   for (const d of drives.values()) {
     const w = toWorld(d.x, d.y, tmp);
-    for (const it of d.list) { if (it.c.rescuing) continue; it.c.target.set(w.x + it.ox, w.y, w.z + it.oz); }
+    // how far the finger itself moved on the glass, in table units (the camera gliding under a still finger doesn't count)
+    let moved = 0;
+    if (d.px !== undefined) { const wp = toWorld(d.px, d.py!, tmp2); moved = Math.hypot(w.x - wp.x, w.z - wp.z); }
+    d.px = d.x; d.py = d.y;
+    for (const it of d.list) { if (it.c.rescuing) continue; it.c.target.set(w.x + it.ox, w.y, w.z + it.oz); it.c.fingerMove += moved; }
   }
 }
 

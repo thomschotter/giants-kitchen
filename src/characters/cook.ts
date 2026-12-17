@@ -20,7 +20,7 @@ export class Cook {
   body!: RAPIER.RigidBody; collider!: RAPIER.Collider;
   spawnAt: { x: number; z: number };
   // control
-  ctrl = false; sticky = false; lastAim = new THREE.Vector3(); aimSpeed = 0; aimProp: Prop | null = null; aimT = 0; target = new THREE.Vector3(); screen: { x: number; y: number } | null = null;
+  ctrl = false; sticky = false; lastAim = new THREE.Vector3(); aimSpeed = 0; fingerMove = 0; aimProp: Prop | null = null; aimT = 0; target = new THREE.Vector3(); screen: { x: number; y: number } | null = null;
   // state
   grab: Grip | null = null; grounded = false; groundY = 0; tumble = 0; flung = false; spin = 0;
   hop: { tx: number; tz: number; top: number } | null = null; hopCD = 0; airT = 0; minVy = 0;
@@ -55,9 +55,10 @@ export class Cook {
 
   groundCheck() {
     const t = this.body.translation();
+      // the ray counts as the cook (COOK group): whatever the cook is holding is not ground to stand on
     let best = -99;
     for (const [ox, oz] of GROUND_OFF) {
-      const h = world.castRay(new RAPIER.Ray({ x: t.x + ox, y: t.y, z: t.z + oz }, { x: 0, y: -1, z: 0 }), CH + 0.2, true, undefined, grp(ALL, ALL & ~GR.DEBRIS), undefined, this.body);
+      const h = world.castRay(new RAPIER.Ray({ x: t.x + ox, y: t.y, z: t.z + oz }, { x: 0, y: -1, z: 0 }), CH + 0.2, true, undefined, grp(GR.COOK, ALL & ~GR.DEBRIS), undefined, this.body);
       if (h) best = Math.max(best, t.y - h.timeOfImpact);
     }
     this.groundY = best;
@@ -176,7 +177,7 @@ export class Cook {
       if (this.stuckT > (this.grab ? 0.5 : 0.9)) {
         this.stuckT = 0;
         const fx = p.x + dx / (Math.hypot(dx, dz) || 1) * 0.9, fz = p.z + dz / (Math.hypot(dx, dz) || 1) * 0.9;
-        const h = castDown(fx, fz, 12, grp(ALL, GR.STATIC | GR.PROP | GR.HANDLE), this.body);
+        const h = castDown(fx, fz, 12, grp(GR.COOK, GR.STATIC | GR.PROP | GR.HANDLE), this.body);
         if (h && h.y - this.groundY > 0.12 && h.y - this.groundY <= CFG.hopMax) { this.doHop(fx, fz, h.y, 0.7); return; }
       }
     } else this.stuckT = 0;

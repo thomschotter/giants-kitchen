@@ -90,7 +90,7 @@ export function stepToaster(dt: number) {
 function pop() {
   const p = toaster.slice!, d = p.def.data as SliceData;
   setToast(p, d.toast + 1);
-  d.warm = 25; d.fresh = true;
+  d.warm = 25; d.fresh = true; d.bornT = 0;   // bornT: the camera keeps fresh toast in view for a few seconds
   toaster.rounds++;
   toaster.state = 'popping'; toaster.t = 0; toaster.slice = null;
   // POP: the toast leaps out and lands toward the middle of the table

@@ -2,7 +2,7 @@
 
 ## Current version
 
-**0.2, Cooking Fundamentals** (December 2026). Status: built, tested in headless Chrome only, waiting for QA approval before 0.3.
+**0.2, Cooking Fundamentals** (December 2026). Status: QA round 1 fixes done, tested in headless Chrome only, waiting for QA's retest before 0.3.
 
 ## Implemented in 0.2
 
@@ -47,16 +47,30 @@ egg and the toast on the plate, ring the bell.
 - Layout: rolling pin and a strawberry moved out of the toast landing area and the walk to the pan handle. Slices are
   0.6–0.8 thick and topple gently so they stay on the board.
 
+## QA round 1 fixes (0.2)
+
+QA's first verdict was "not yet": the whole breakfast could not be finished in one finger-only run. Fixed:
+
+- **Cut slices** now flip off the board on a scripted arc and land flat on a clear spot in front of the board, on the
+  cooks' side (first free of three spots), instead of sliding to the far table edge behind the loaf.
+- **Grab targeting** prefers a slice over the loaf, and when the finger is inside two things the one whose middle is
+  nearer wins (the egg, not the butter lying beside it).
+- **Still fingers count as still**: grab speed is now measured from the finger's own motion on the glass, so the camera
+  gliding under a resting finger no longer stops a grab. This was why the two-cook egg grab failed.
+- **Camera** keeps fresh slices and popped toast in frame for 8 s, until someone picks them up.
+- **Spoon bowl assist**: let go of the egg within about 3.4 units of the spoon and it rolls into the bowl, over the
+  cooks; a cook standing in the bowl hops out to make room.
+- **Spoon power**: full power over most of the handle (not just the outer end), and the aim nudge from where the egg
+  sits in the bowl is capped so a full stomp always lands in the pan.
+- **Butter**: a flat slice resists being shoved (strong damping), and a cook can no longer stand on the butter it is
+  holding (ground rays ignore held objects). The butter smear is wider (5 × 5 cells) and the pat lasts longer.
+
 ## Known issues (0.2)
 
 - Not yet run on a real tablet (see Testing). Butter scrubbing, lever hops and the feel of the assists need a real-finger check.
-- The scripted one-take breakfast (`test/breakfast.mjs`) has not yet finished all six steps in a single run. Each run
-  failed at a different step, each time because of where physics put something (a slice ending at the table edge,
-  the toast landing on another prop, a short spoon stomp) or a scripted finger missing its target. Every step
-  passes on its own; see Testing. The two failures that were game problems (the flip missing the plate, toast not
-  making it onto the plate) are fixed.
-- The spoon launch still depends on where the cook lands on the handle; a short stomp can drop the egg on the table
-  (unchanged from 0.1).
+- My own one-take script (`test/breakfast.mjs`) is less robust than QA's adaptive one (it doesn't retry a step), so it
+  can still stop at a step when a finger path misses. QA's script is the one-take reference now.
+- A stomp right next to the spoon's pivot still launches short and splats the egg on the table (by design: stomp the end).
 - Toast now pops onto a fixed clear spot of the table (aimed arc) after it landed on the mixing bowl and a cook in
   earlier runs. Checked in one run since (landed flat at 7.7, 1.2 and was buttered to 0.82); a cook standing there
   will still catch it.
@@ -69,6 +83,7 @@ DevTools Protocol. Finger paths are now paced by the real clock. Timings and fee
 
 | Test | Result |
 | --- | --- |
+| **Whole Giant Breakfast, fingers only, one run** (QA's `qa02-onetake.cjs`, unmodified, final build) | **Pass 3 of 3**: all six steps ticked each run, served in 3 to 4.5 min, 0 errors. Logs in the project files under `qa/v0.2/dev-retest/` |
 | Type check and production build | Pass |
 | No page errors during any 0.2 run | Pass (0 errors in every run) |
 | Blue pushes the loaf along its rail under the knife | Pass in every one-take run |
