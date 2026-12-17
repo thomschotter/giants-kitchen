@@ -1,0 +1,108 @@
+# Giant's Kitchen
+
+Tiny cooks. Enormous problems. A 3D voxel physics co-op game for two people sharing one tablet.
+You each drag your own little cook around a giant's breakfast table, team up to carry ingredients
+far too big for one of you, fling an egg into the pan with a giant spoon, and ring the bell to serve.
+
+Current version: **0.1, Tiny Kitchen Prototype** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+
+## Install
+
+Requires Node.js 18 or newer.
+
+```bash
+npm install
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server with hot reload at http://localhost:5173 (also on your local network, see below) |
+| `npm run build` | Type-check and build a self-contained static site into `dist/` |
+| `npm run preview` | Serve `dist/` at http://localhost:4173 (and on your network) |
+| `npm run typecheck` | TypeScript check only |
+| `npm run build:artifact` | Build into `dist-artifact/` with three.js and Rapier loaded from the jsDelivr CDN (used for the private Claude test link only) |
+| `npm run test:e2e` | Headless-Chrome scripts with simulated multi-touch. Needs `npm run build && npm run preview -- --port 4173` running, and Chrome (`CHROME_PATH` env var if it's not at `/usr/bin/google-chrome`) |
+
+## How to play
+
+Hold the tablet flat, landscape, one player on each long side. **Red** sits on the near side, **Blue** on the far side.
+
+- **Move**: put a finger on the table and drag. Your cook walks to your finger. Both players can drag at the same time.
+- **Grab**: drag onto an ingredient and let your finger rest on it. Your cook grabs it. Lift your finger to let go.
+- **Carry together**: heavy things (the egg, the bread) need both cooks holding on. Walk together, they follow.
+- **Hop up**: drag onto something low (the spoon handle, the bell, a bowl rim) and your cook hops onto it.
+- **Breakfast**: carry the egg into the spoon, one cook hops on the far end of the handle, the egg flies into the pan.
+  When it looks cooked, hop on the bell to serve the giant.
+- Fall off the table? The giant's hand puts you back. Lost or broken ingredients come back on their own.
+
+### Desktop controls (for testing)
+
+- **Mouse drag** moves the cook nearest the pointer (or the cook on that half of the screen).
+- **Shift held when you release** keeps that cook holding on ("sticky"), so you can then drag the other cook. Click that cook again (without Shift) to release it.
+- **Shift + drag** moves both cooks together, which lets one person test two-cook carrying.
+- Settings: the gear button top right (sound, zoom out, reduced motion, bold player rings). Settings and progress are saved in the browser's local storage.
+- Add `?fps` to the URL for a frame-rate readout.
+
+## Testing on a tablet
+
+On the same Wi-Fi as your computer:
+
+```bash
+npm run dev        # or: npm run build && npm run preview
+```
+
+Vite prints a `Network:` address such as `http://192.168.1.20:5173`. Open it in Safari on iPad or Chrome on Android.
+Hold the tablet landscape. For the best result add it to the home screen (Share → Add to Home Screen) so the browser
+bars don't take up room.
+
+## Deployment (Cloudflare Pages)
+
+The game is a static site, so any static host works. The intended setup is Cloudflare Pages connected to this GitHub repository:
+
+1. Sign in at https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Pick the `giants-kitchen` repository.
+3. Build settings: Framework preset **None** (or Vite), build command `npm run build`, output directory `dist`.
+   Environment variable `NODE_VERSION` = `20`.
+4. Save and deploy. Every push to `main` then publishes a new version at `https://<project>.pages.dev`,
+   and every other branch gets its own preview URL.
+
+## Architecture
+
+```
+src/
+  main.ts            boot, fixed-step simulation loop, render loop, debug hook (window.__gk)
+  config.ts          every tuning number in one place (speeds, strength, camera, limits)
+  core/              small math helpers and an event bus
+  voxel/mesher.ts    greedy voxel mesher with per-vertex ambient occlusion
+  render/            three.js renderer, lights, dynamic resolution, the framing camera
+  physics/world.ts   Rapier world, collision groups, ray-cast and launch helpers
+  characters/        cook model (voxels) and cook controller (walk, hop, tumble, grab state)
+  interact/          props (any physics object that can be grabbed or broken) and grabbing forces
+  world/             the kitchen table and ingredients, the giant, and the breakfast recipe (spoon, pan, bell)
+  input/touch.ts     multi-touch / mouse: one finger drives one cook
+  fx/                voxel debris and particles, both capped
+  audio/sfx.ts       all sounds synthesised with WebAudio (no audio files)
+  save/storage.ts    settings and progress in localStorage
+  ui/overlay.ts      title screen, settings panel, portrait warning
+test/                headless Chrome scripts that drive the game with simulated multi-touch
+```
+
+Key ideas:
+
+- **Physics**: Rapier at a fixed 60 Hz step, rendering interpolates between steps. Cooks are rotation-locked capsules.
+  Grabbing is a strength-limited spring on a point of the object, so weight genuinely matters: one cook's strength
+  can't lift the egg, two can.
+- **Rendering**: every model is built from voxels in code and greedy-meshed with baked ambient occlusion, which keeps
+  draw calls around 80 and triangles around 55k for the whole table.
+- **All assets are procedural**: models, colours and sounds are generated in code. The only external asset is the
+  Fredoka font from Google Fonts (SIL Open Font License).
+
+## Performance
+
+- Target 60 fps on a recent iPad / mid-range Android tablet.
+- Dynamic quality: if frames run slow the game lowers the render resolution step by step, then the shadow-map size,
+  and finally switches to a steady 30 fps rather than stuttering.
+- Debris is capped at 40 bodies and particles at 260; older pieces are recycled first.
+- Physics colliders are simple shapes (boxes, capsules, convex hulls), never the voxel meshes.

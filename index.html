@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Giant's Kitchen</title>
+<meta name="claude:search" content="Giant's Kitchen is a cozy 3D voxel physics co-op cooking game for two people sharing one tablet. Two tiny cooks drag, carry and launch oversized food around a friendly giant's kitchen table to make him breakfast. Warm miniature diorama look with chunky voxels; each player drags their own cook with a finger.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#3a2618">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%233a2618'/%3E%3Cellipse cx='8' cy='9' rx='4' ry='5' fill='%23f6e8d2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#3b2416;--cream:#fbf3e4;--red:#e2553f;--blue:#3f78e0;--wood:#c8935c;font-family:Fredoka,ui-rounded,system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#3a2618;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 55% 50%,transparent 58%,rgba(30,15,5,.42))}
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transition:opacity .5s}
+.gone{opacity:0;pointer-events:none}
+#load{background:#3a2618;color:var(--cream);font-size:24px;z-index:9}
+#title{background:radial-gradient(ellipse at 50% 45%,rgba(58,38,24,.35),rgba(30,18,10,.8));z-index:6;color:var(--cream);text-align:center}
+#title h1{font-size:clamp(44px,8vw,92px);line-height:1;margin:0 0 8px;font-weight:600;color:#fff4dc;text-shadow:0 4px 0 #8a4a26,0 10px 24px rgba(0,0,0,.4);animation:bob 3s ease-in-out infinite}
+#title p{font-size:clamp(18px,2.4vw,26px);margin:0 0 28px;color:#f3d9b3}
+#start{font:600 28px Fredoka,ui-rounded,system-ui,sans-serif;color:var(--ink);background:#ffd25e;border:0;border-radius:999px;padding:18px 44px;box-shadow:0 6px 0 #c98f1d,0 12px 30px rgba(0,0,0,.35);cursor:pointer;min-height:64px}
+#start:active{transform:translateY(4px);box-shadow:0 2px 0 #c98f1d}
+.seats{display:flex;gap:28px;justify-content:center;margin-top:26px;font-size:18px;color:#f3d9b3}
+.seat{display:flex;align-items:center;gap:10px}
+.dot{width:22px;height:22px;border-radius:50%;border:3px solid #fff}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-1deg)}}
+#gear{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:48px;height:48px;border-radius:50%;border:0;background:rgba(251,243,228,.85);display:grid;place-items:center;z-index:5;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#gear:focus-visible,#start:focus-visible,.panel button:focus-visible{outline:3px solid #ffd25e;outline-offset:3px}
+#settings{z-index:7;background:rgba(30,18,10,.55)}
+.panel{background:var(--cream);color:var(--ink);border-radius:24px;padding:24px 28px;width:min(440px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.panel h2{margin:0 0 14px;font-size:28px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;font-size:19px;border-top:1px solid #ead9bd}
+.row input[type=range]{width:160px;accent-color:#e2553f;height:32px}
+.row input[type=checkbox]{width:28px;height:28px;accent-color:#e2553f}
+.panel .done{margin-top:16px;width:100%;font:600 22px Fredoka,ui-rounded,system-ui,sans-serif;border:0;border-radius:999px;padding:12px;background:#ffd25e;color:var(--ink);min-height:52px;cursor:pointer}
+#rot{display:none;background:#3a2618;z-index:10;color:var(--cream);font-size:22px;text-align:center}
+@media (orientation:portrait) and (max-width:1100px){#rot{display:grid}}
+#fps{position:fixed;left:8px;bottom:8px;color:#fff;font:14px system-ui;background:#0008;padding:2px 6px;border-radius:4px;pointer-events:none;z-index:4}
+@media (prefers-reduced-motion:reduce){#title h1{animation:none}}
+</style>
+</head>
+<body>
+<div id="vig"></div>
+<div id="load" class="screen">Warming up the kitchen…</div>
+<div id="title" class="screen gone" role="dialog" aria-label="Title">
+  <div>
+    <h1>Giant's Kitchen</h1>
+    <p>Tiny cooks. Enormous problems.</p>
+    <button id="start">Let's cook!</button>
+    <div class="seats">
+      <span class="seat"><span class="dot" style="background:var(--red)"></span>Red cook: this side</span>
+      <span class="seat"><span class="dot" style="background:var(--blue)"></span>Blue cook: far side</span>
+    </div>
+  </div>
+</div>
+<button id="gear" aria-label="Settings" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3b2416" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+<div id="settings" class="screen gone" role="dialog" aria-label="Settings">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="row">Sound <input id="s-vol" type="range" min="0" max="1" step="0.05"></label>
+    <label class="row">Show more of the table <input id="s-zoom" type="range" min="1" max="1.6" step="0.05"></label>
+    <label class="row">Reduced motion <input id="s-motion" type="checkbox"></label>
+    <label class="row">Bold player rings <input id="s-contrast" type="checkbox"></label>
+    <button class="done" id="s-done">Back to cooking</button>
+  </div>
+</div>
+<div id="rot" class="screen"><div><svg width="140" height="140" viewBox="0 0 160 160" fill="none" stroke="#f6e7cf" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><rect x="52" y="22" width="56" height="92" rx="10"/><path d="M40 132a62 62 0 0 0 86-6"/><path d="M114 112l12 14 6-18"/></svg><p>Turn the tablet sideways and lay it flat between you.</p></div></div>
+<script>addEventListener("unhandledrejection",function(){var l=document.getElementById("load");if(l&&!l.classList.contains("gone"))l.textContent="The kitchen could not load. Check the connection and reload."})</script>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

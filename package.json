@@ -1,0 +1,24 @@
+{
+  "name": "giants-kitchen",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:artifact": "tsc && vite build --mode artifact",
+    "preview": "vite preview --host",
+    "typecheck": "tsc",
+    "test:e2e": "node test/carry.mjs && node test/misc.mjs && node test/loop.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.14.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "puppeteer-core": "23.11.1"
+  },
+  "private": true,
+  "type": "module"
+}
