@@ -331,7 +331,7 @@ export function buildKitchen() {
   makeStrawberry(-4.2, 2.8, 0.4);
   makeStrawberry(-12.4, 6.4, 1.9);    // clear of the walk to the pan handle
   makeTomato(7.2, 3.0);
-  makeRollingPin(12.4, 2.4, 0);       // out of the toaster's landing zone
+  makeRollingPin(9.7, 1.1, Math.PI / 2);       // out of the toaster's landing zone, both handles reachable (QA 0.3: one end was boxed in by the bowl)
   makeWoodenSpoon(-4.6, 7.4, 0.2);
   // (the loaf now lives on the chopping station's bread board, see stations/chopping.ts)
   for (let i = 0; i < 4; i++) makeSugarCube(-1.6 + i * 0.9, 2.6 + (i % 2) * 0.7);

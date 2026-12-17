@@ -24,6 +24,7 @@ export class Cook {
   // state
   grab: Grip | null = null; grounded = false; groundY = 0; tumble = 0; flung = false; spin = 0;
   hop: { tx: number; tz: number; top: number } | null = null; hopCD = 0; airT = 0; minVy = 0;
+  anim = ''; animLog: { t: number; state: string }[] = [];
   stretch = 0; hangT = 0; anchor = new THREE.Vector3(); rescuing = false; stuckT = 0; celebrate = 0;
   // animation
   yaw = 0; walk = 0; liftAnim = 0; squash = 0; strainT = 0; blinkT = 2; mouthT = 0;
@@ -254,6 +255,11 @@ export class Cook {
     this.ring.position.set(P.root.position.x, (this.groundY > -50 ? this.groundY : 0) + 0.03, P.root.position.z);
     (this.ring.material as THREE.MeshBasicMaterial).opacity = this.ctrl ? 0.95 : 0.45;
     this.ring.scale.setScalar(this.ctrl ? 1.1 + Math.sin(time * 8) * 0.04 : 1);
+    // which animation the cook is showing (for the QA hook: a log of changes)
+    const st = this.rescuing ? 'rescued' : this.flung ? 'flung' : this.tumble > 0 ? 'tumble' : (this.hop || this.airT > 0.15) ? 'hop'
+      : this.slipT > 0 ? 'slip' : cheer ? 'celebrate' : this.grab ? (this.grab.prop.grabbers.size > 1 ? 'team-carry' : strain > 0.4 ? 'strain' : 'carry')
+      : sp > 0.5 ? 'walk' : 'idle';
+    if (st !== this.anim) { this.anim = st; this.animLog.push({ t: +(time).toFixed(2), state: st }); if (this.animLog.length > 200) this.animLog.shift(); }
   }
 }
 

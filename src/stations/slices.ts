@@ -206,7 +206,19 @@ export function stepSpreading(dt: number) {
 const up = new THREE.Vector3(0, 1, 0), tq = new THREE.Vector3();
 const downRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 function flop(s: Prop, d: SliceData, dt: number) {
-  if (s.grabbers.size || !s.body.isDynamic()) { d.edgeT = 0; s.body.setLinearDamping(0); return; }
+  if (!s.body.isDynamic()) { d.edgeT = 0; s.body.setLinearDamping(0); return; }
+  if (s.grabbers.size) {
+    // carried like a tray: a held slice turns itself flat, instead of being dragged along the table on its edge (QA 0.3)
+    d.edgeT = 0; s.body.setLinearDamping(0);
+    const r = s.body.rotation(); q.set(r.x, r.y, r.z, r.w);
+    ax.set(1, 0, 0).applyQuaternion(q);
+    if (Math.abs(ax.y) < 0.9) {
+      tq.crossVectors(ax, up).multiplyScalar(ax.y >= 0 ? 1 : -1).multiplyScalar(3);
+      const w = s.body.angvel(), k = Math.min(1, dt * 6);
+      s.body.setAngvel({ x: w.x + (tq.x - w.x) * k, y: w.y * (1 - k), z: w.z + (tq.z - w.z) * k }, true);
+    }
+    return;
+  }
   const v = s.body.linvel(), w = s.body.angvel();
   const r = s.body.rotation(); q.set(r.x, r.y, r.z, r.w);
   ax.set(1, 0, 0).applyQuaternion(q);

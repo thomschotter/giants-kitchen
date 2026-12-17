@@ -13,6 +13,7 @@ import { stepToss, tossLog } from './interact/toss';
 import { buildLift, stepLift, liftState } from './stations/lift';
 import { initMess, stepMess, messState } from './world/mess';
 import { initReactions, reactionLog } from './world/reactions';
+import { audioState } from './audio/sfx';
 import { initHints, updateHints, hintState } from './ui/hints';
 import { initInput, updateTargets, onFirstTouch, fingerCount } from './input/touch';
 import { updateParticles, puff } from './fx/particles';
@@ -212,6 +213,10 @@ initOverlay(() => { started = true; showOrder(); });
   }),
   chop: chopDebug, toasterDebug, PLATE, makeSlice, setToast, slices,
   mess: messState, tosses: () => tossLog.slice(), lift: liftState, hints: hintState, giantLog: () => reactionLog.slice(),
+  perf: () => ({ fps: +quality.fps.toFixed(1), pixelRatio: quality.ratio, shadowSize: quality.shadowSize, cap30: quality.cap30,
+    tier: quality.cap30 ? 'low (30 fps cap)' : quality.shadowSize < 2048 ? 'medium (smaller shadows)' : quality.ratio < quality.maxRatio ? 'high (reduced resolution)' : 'full' }),
+  audio: audioState,
+  anims: () => cooks.map(c => ({ now: c.anim, log: c.animLog.slice() })),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
 };
 // keep the live getters (a spread copies their value once)

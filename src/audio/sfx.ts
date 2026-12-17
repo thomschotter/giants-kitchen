@@ -104,3 +104,15 @@ export const sfx = {
     }
   },
 };
+
+// ---------------------------------------------------------------- QA hook: which sounds played
+export const soundLog: { t: number; name: string }[] = [];
+for (const k of Object.keys(sfx) as (keyof typeof sfx)[]) {
+  const f = sfx[k] as (...a: any[]) => any;
+  (sfx as any)[k] = (...a: any[]) => { soundLog.push({ t: +(performance.now() / 1000).toFixed(2), name: k }); if (soundLog.length > 300) soundLog.shift(); return f(...a); };
+}
+export function audioState() {
+  const counts: Record<string, number> = {};
+  for (const s of soundLog) counts[s.name] = (counts[s.name] ?? 0) + 1;
+  return { context: AC ? AC.state : 'none', volume, played: counts, recent: soundLog.slice(-20) };
+}

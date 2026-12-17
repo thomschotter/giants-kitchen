@@ -27,6 +27,8 @@ export function targetedProp(c: Cook): Prop | null {
       let d = pr.isInside ? 0 : Math.hypot(pr.point.x - c.target.x, pr.point.z - c.target.z);
       // with a slice and the loaf both under the finger, the slice wins (the loaf only slides on its rail anyway)
       if (p.def.data?.slice) d -= 0.3; else if (p.def.rail) d += 0.3;
+      // a sugar cube that has ended up on something (the butter, a slice) doesn't steal the grab from it (QA 0.3)
+      else if (p.def.name === 'sugar' && p.body.translation().y > 0.6) d += 0.35;
       // ties (finger inside two things at once) go to the one whose middle is nearer the finger
       const ct = p.body.translation(); d += 0.08 * Math.hypot(ct.x - c.target.x, ct.z - c.target.z);
       if (d < bd) { bd = d; best = p; }
