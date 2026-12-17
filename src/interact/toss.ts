@@ -41,6 +41,7 @@ export function tryToss(c: Cook, vx: number, vz: number) {
   const entry = { t: performance.now(), by: cooks.indexOf(c), prop: p.def.name, to: to ? cooks.indexOf(to) : null, caught: false, dist: Math.hypot(tx - t.x, tz - t.z) };
   tossLog.push(entry); if (tossLog.length > 40) tossLog.shift();
   flying.push({ p, to, t: T + 0.8, entry });
+  c.throwT = 0.45;
   sfx.whoosh();
   sfx.toss();
   emit('toss', { by: c, prop: p, to });
@@ -65,6 +66,7 @@ export function stepToss(dt: number) {
       if ((k.grab as { prop: unknown } | null)?.prop !== f.p) continue;   // (attach can find no hold: then it isn't a catch)
       f.entry.caught = true;
       flying.splice(i, 1);
+      k.catchT = 0.5;
       sfx.hup(k.pitch);
       emit('catch', { by: k, prop: f.p });
     }

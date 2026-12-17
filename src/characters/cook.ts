@@ -28,6 +28,7 @@ export class Cook {
   stretch = 0; hangT = 0; anchor = new THREE.Vector3(); rescuing = false; stuckT = 0; celebrate = 0;
   // animation
   yaw = 0; walk = 0; liftAnim = 0; squash = 0; strainT = 0; blinkT = 2; mouthT = 0;
+  throwT = 0; catchT = 0; idleT = 0; fidget = 0; fidgetKind = 0; hatV = 0; hatA = 0; lastSp = 0; flail = 0;
   prev: { p: THREE.Vector3 } | null = null;
 
   constructor(i: number, look: CookLook, ringColor: number, pitch: number, spawnAt: { x: number; z: number }) {
@@ -226,14 +227,43 @@ export class Cook {
     const shake = strain * Math.sin(time * 60) * 0.06;
     this.celebrate = Math.max(0, this.celebrate - dt);
     const cheer = this.celebrate > 0 ? 1 : 0;
-    P.arms[0].rotation.x = -this.liftAnim * 2.5 + sw * 0.5 * (1 - this.liftAnim) + shake - cheer * (2.8 + Math.sin(time * 18) * 0.3);
-    P.arms[1].rotation.x = -this.liftAnim * 2.5 - sw * 0.5 * (1 - this.liftAnim) - shake - cheer * (2.8 - Math.sin(time * 18) * 0.3);
-    P.arms[0].rotation.z = -this.liftAnim * 0.25 - cheer * 0.4; P.arms[1].rotation.z = this.liftAnim * 0.25 + cheer * 0.4;
-    const bob = Math.abs(Math.sin(this.walk)) * 0.06 * Math.min(1, sp / 2) + cheer * Math.abs(Math.sin(time * 9)) * 0.25;
+    // short one-off poses: a throw (overarm swing), a catch (arms out, then hugged in), a slip (windmilling arms)
+    this.throwT = Math.max(0, this.throwT - dt); this.catchT = Math.max(0, this.catchT - dt);
+    const thr = this.throwT > 0 ? Math.sin((1 - this.throwT / 0.45) * Math.PI) : 0;
+    const swingA = this.throwT > 0 ? (this.throwT > 0.3 ? -3.0 * (1 - (this.throwT - 0.3) / 0.15) : -3.0 + (0.3 - this.throwT) / 0.3 * 3.6) : 0;
+    const cat = this.catchT > 0 ? Math.min(1, this.catchT / 0.15) : 0;
+    this.flail += ((this.slipT > 0 && !this.grab ? 1 : 0) - this.flail) * damp(10, dt);
+    const fl = this.flail, wm = time * 16;
+    // idle fidgets: after standing still a while, look around, rock on the heels or adjust the hat
+    const still = !this.grab && sp < 0.3 && this.grounded && this.tumble <= 0 && !cheer && this.slipT <= 0;
+    this.idleT = still ? this.idleT + dt : 0;
+    if (this.fidget > 0) this.fidget = Math.max(0, this.fidget - dt);
+    else if (this.idleT > 2.5 && Math.random() < dt * 0.35) { this.fidget = 1.4; this.fidgetKind = (Math.random() * 3) | 0; }
+    if (!still) this.fidget = 0;
+    const fg = this.fidget > 0 ? Math.sin((1 - this.fidget / 1.4) * Math.PI) : 0;
+    const breathe = still ? Math.sin(time * 2.2 + this.i * 2) * 0.012 : 0;
+    const a0 = -this.liftAnim * 2.5 + sw * 0.5 * (1 - this.liftAnim) + shake - cheer * (2.8 + Math.sin(time * 18) * 0.3);
+    const a1 = -this.liftAnim * 2.5 - sw * 0.5 * (1 - this.liftAnim) - shake - cheer * (2.8 - Math.sin(time * 18) * 0.3);
+    const hatFix = this.fidgetKind === 2 ? fg : 0;
+    P.arms[0].rotation.x = a0 * (1 - fl) + Math.sin(wm) * 2.6 * fl - cat * 1.6 - hatFix * 2.9;
+    P.arms[1].rotation.x = (a1 + swingA * (this.grab ? 0 : 1)) * (1 - fl) + Math.sin(wm + Math.PI) * 2.6 * fl - cat * 1.6;
+    P.arms[0].rotation.z = -this.liftAnim * 0.25 - cheer * 0.4 - fl * 0.9 - cat * 0.7 + cat * cat * 0.5;
+    P.arms[1].rotation.z = this.liftAnim * 0.25 + cheer * 0.4 + fl * 0.9 + cat * 0.7 - cat * cat * 0.5;
+    const bob = Math.abs(Math.sin(this.walk)) * 0.06 * Math.min(1, sp / 2) + cheer * Math.abs(Math.sin(time * 9)) * 0.25 + breathe;
     P.tilt.position.y = -CH + bob;
     const tum = this.tumble > 0 && !this.flung ? Math.sin(Math.min(1, (0.9 - this.tumble) / 0.25) * Math.PI / 2) * (this.tumble < 0.2 ? this.tumble / 0.2 : 1) : 0;
-    P.tilt.rotation.x = -tum * 1.4 - strain * 0.25;
+    // lean into a run, back on the heels when rocking, forward into a throw
+    const lean = Math.min(1, sp / CFG.walk) * 0.12 * (this.grab ? 0 : 1);
+    P.tilt.rotation.x = -tum * 1.4 - strain * 0.25 + lean + thr * 0.35 - (this.fidgetKind === 1 ? fg * 0.18 : 0) + Math.sin(wm * 0.5) * 0.25 * fl;
+    P.tilt.rotation.z = Math.sin(wm * 0.7) * 0.3 * fl + (this.fidgetKind === 0 ? Math.sin(time * 5) * 0.06 * fg : 0);
+    // the head (whole upper body) glances left and right while looking around
+    P.root.rotation.y = this.yaw + (this.fidgetKind === 0 ? Math.sin((1 - this.fidget / 1.4) * Math.PI * 2) * 0.7 * fg : 0);
     if (this.flung) { this.spin += dt * 14; P.tilt.rotation.x = this.spin; } else this.spin = 0;
+    // the tall hat lags behind changes in speed, on a little spring
+    const acc = (sp - this.lastSp) / Math.max(dt, 1e-3); this.lastSp = sp;
+    this.hatV += (-this.hatA * 120 - this.hatV * 9 - clamp(acc, -40, 40) * 0.25) * dt; this.hatA += this.hatV * dt;
+    this.hatA = clamp(this.hatA, -0.35, 0.35);
+    P.hat.rotation.x = this.hatA + (this.fidgetKind === 2 ? fg * 0.25 : 0);
     this.squash = Math.max(0, this.squash - dt * 2);
     const sq = strain * 0.08 + this.squash * (this.airT > 0 ? -0.5 : 1);
     P.tilt.scale.set(1 + sq, 1 - sq, 1 + sq);
@@ -257,8 +287,8 @@ export class Cook {
     this.ring.scale.setScalar(this.ctrl ? 1.1 + Math.sin(time * 8) * 0.04 : 1);
     // which animation the cook is showing (for the QA hook: a log of changes)
     const st = this.rescuing ? 'rescued' : this.flung ? 'flung' : this.tumble > 0 ? 'tumble' : (this.hop || this.airT > 0.15) ? 'hop'
-      : this.slipT > 0 ? 'slip' : cheer ? 'celebrate' : this.grab ? (this.grab.prop.grabbers.size > 1 ? 'team-carry' : strain > 0.4 ? 'strain' : 'carry')
-      : sp > 0.5 ? 'walk' : 'idle';
+      : this.slipT > 0 ? 'slip' : cheer ? 'celebrate' : this.catchT > 0 ? 'catch' : this.grab ? (this.grab.prop.grabbers.size > 1 ? 'team-carry' : strain > 0.4 ? 'strain' : 'carry')
+      : this.throwT > 0 ? 'throw' : sp > 0.5 ? 'walk' : this.fidget > 0 ? 'fidget' : 'idle';
     if (st !== this.anim) { this.anim = st; this.animLog.push({ t: +(time).toFixed(2), state: st }); if (this.animLog.length > 200) this.animLog.shift(); }
   }
 }

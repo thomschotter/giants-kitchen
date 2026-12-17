@@ -14,9 +14,21 @@ let fingersDown = () => false;
 export const setFingersDown = (f: () => boolean) => { fingersDown = f; };
 export const setZoomScale = (k: number) => { zoomScale = k; };
 
+// a small, quickly fading jolt for big moments (a loaf chop, an egg breaking, a long fall). None with reduced motion.
+let calm = false, jolt = 0, joltT = 0;
+export const shakeLog: { t: number; a: number }[] = [];
+export const setCameraCalm = (v: boolean) => { calm = v; };
+export function shakeCamera(a: number) {
+  if (calm) return;
+  jolt = Math.min(0.5, Math.max(jolt, a));
+  shakeLog.push({ t: +(performance.now() / 1000).toFixed(2), a: +a.toFixed(2) }); if (shakeLog.length > 40) shakeLog.shift();
+}
 function place(x: number, z: number, d: number) {
-  camera.position.set(x + Math.sin(CFG.camTilt) * d, Math.cos(CFG.camTilt) * d, z);
-  camera.lookAt(x, 0, z);
+  joltT += 1 / 60;
+  const j = calm ? 0 : jolt, ox = Math.sin(joltT * 47) * j * 0.5, oz = Math.cos(joltT * 39) * j * 0.5;
+  jolt *= 0.86; if (jolt < 0.005) jolt = 0;
+  camera.position.set(x + ox + Math.sin(CFG.camTilt) * d, Math.cos(CFG.camTilt) * d, z + oz);
+  camera.lookAt(x + ox, 0, z + oz);
 }
 function fitDistance(w: number, h: number) { return Math.max(w / (2 * tanH() * camera.aspect), h / (2 * tanH())) * 1.04; }
 

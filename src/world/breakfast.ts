@@ -70,6 +70,8 @@ export function buildBreakfast() {
       return 0x46454b;
     }, [n / 2, 0, n / 2]), MAT.metal);
     m.position.set(STOVE.x, 0, STOVE.z); scene.add(m);
+    // the burner's warm glow, brighter while something is frying
+    burner.position.set(STOVE.x, STOVE.h + 0.6, STOVE.z); scene.add(burner);
   }
   // pan
   {
@@ -234,7 +236,12 @@ function startFry(x: number, z: number) {
   fry.group.position.set(x, PAN.y + 0.02, z); fry.group.scale.setScalar(0.3); fry.group.rotation.set(0, Math.random() * 6, 0);
 }
 export const fryStage = () => fry.t < DONE.raw ? 'raw' : fry.t < DONE.ok ? 'perfect' : fry.t < DONE.burnt ? 'brown' : 'burnt';
+const burner = new THREE.PointLight(0xff7a2a, 1.2, 7, 1.8);
+let flick = 0;
 function updateFry(dt: number) {
+  flick += dt;
+  const want = (fry.on ? 4 : 1.2) * (1 + Math.sin(flick * 11) * 0.06 + Math.sin(flick * 6.1) * 0.05);
+  burner.intensity += (want - burner.intensity) * Math.min(1, dt * 3);
   if (!fry.on) return;
   fry.t += dt;
   fry.group.scale.setScalar(Math.min(1, fry.group.scale.x + dt * 4));
@@ -249,6 +256,10 @@ function updateFry(dt: number) {
     sfx.sizzle(t > DONE.ok ? 1.3 : 1);
     const p = fry.group.position;
     if (t < DONE.raw) puff(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.1, p.z + (Math.random() - 0.5) * 1.6, { n: 1, color: 0xffffff, size: 0.08, spread: 0.2, up: 0.6, life: 0.3, grav: 0 });
+    // hot oil spits little golden droplets out over the rim now and then
+    if (t < DONE.burnt && Math.random() < 0.35) { const a = Math.random() * Math.PI * 2; puff(p.x + Math.cos(a) * 1.1, p.y + 0.15, p.z + Math.sin(a) * 1.1, { n: 1, color: 0xffe08a, size: 0.06, spread: 1.8, up: 3, life: 0.5, grav: -14, drag: 0.5 }); }
+    // soft steam while it cooks, before any smoke
+    if (t > DONE.raw * 0.5 && t < DONE.ok && Math.random() < 0.6) puff(p.x + (Math.random() - 0.5) * 1.2, p.y + 0.4, p.z + (Math.random() - 0.5) * 1.2, { n: 1, color: 0xf4f1ec, size: 0.22, spread: 0.25, up: 1.1, life: 1.4, grav: 0.6, drag: 1.5 });
     if (t > DONE.ok) puff(p.x, p.y + 0.3, p.z, { n: t > DONE.burnt ? 3 : 1, color: t > DONE.burnt ? 0x3c3530 : 0xd9d2c8, size: 0.28, spread: 0.6, up: 1.6, life: 1.6, grav: 1.2, drag: 1 });
   }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config';
 import { initPhysics, world, RAPIER } from './physics/world';
 import { renderer, scene, trackFrame, quality, setResizeHook } from './render/renderer';
-import { camera, frameCamera, resizeCamera, setFingersDown } from './render/camera';
+import { camera, frameCamera, resizeCamera, setFingersDown, shakeCamera, shakeLog } from './render/camera';
 import { buildKitchen } from './world/kitchen';
 import { buildGiant, updateGiant, rescue, giant, HEAD } from './world/giant';
 import { buildBreakfast, stepBreakfast, postStepBreakfast, frameBreakfast, focusPoints, debugBreakfast, egg } from './world/breakfast';
@@ -60,9 +60,8 @@ setFingersDown(() => fingerCount() > 0);
 onFirstTouch(() => setTimeout(() => giant.react('eager'), 300));
 
 // ---------------------------------------------------------------- world events
-let shakeT = 0;
 on('table:thump', () => {
-  shakeT = 0.4;
+  shakeCamera(0.35);
   for (const c of cooks) if (c.grounded) c.body.applyImpulse({ x: 0, y: 4.5, z: 0 }, true);
   for (const p of props) if (p.alive) p.body.applyImpulse({ x: 0, y: Math.min(p.mass, 8) * 3, z: 0 }, true);
   kickDebris(0.04);
@@ -71,7 +70,10 @@ on('confetti', () => {
   const cols = [0xff6a4d, 0x4d9bff, 0xffd23a, 0x7cd36a, 0xff9ad5];
   for (let i = 0; i < 40; i++) puff(HEAD.x + 4.5, 3.5, (Math.random() - 0.5) * 8, { n: 1, color: cols[i % 5], size: 0.16, spread: 3, up: 5, life: 1.8, grav: -6, drag: 0.8 });
 });
-on('prop:break', ({ prop }) => { if (prop === egg) { save.progress.eggsCracked++; persist(); } });
+on('prop:break', ({ prop }) => { shakeCamera(0.18); if (prop === egg) { save.progress.eggsCracked++; persist(); } });
+// small jolts for big moments only, so the camera never feels busy
+on('cook:land', ({ fall }) => { if (fall > 12) shakeCamera(Math.min(0.25, fall * 0.012)); });
+on('prop:impact', ({ prop, dv }) => { if (prop.mass >= 4 && dv > 7) shakeCamera(Math.min(0.2, prop.mass * dv * 0.003)); });
 
 // ---------------------------------------------------------------- simulation
 let bumpCD = 0;
@@ -183,11 +185,7 @@ function frame(now: number) {
     for (const s of freshSlices()) { const t = s.body.translation(); focus.push(new THREE.Vector3(t.x, 0, t.z)); }   // new slices and popped toast stay in view
   }
   frameCamera(focus, dt);
-  shakeT = Math.max(0, shakeT - dt);
-  const sh = Math.sin(time * 70) * shakeT * 0.25;
-  camera.position.y += sh;
   renderer.render(scene, camera);
-  camera.position.y -= sh;
   if (fpsEl && (fpsT += dt) > 0.5) { fpsT = 0; fpsEl.textContent = `${quality.fps.toFixed(0)} fps · ${quality.ratio.toFixed(2)}x${quality.cap30 ? ' · 30 cap' : ''}`; }
 }
 frameCamera([], 0, true);
@@ -216,6 +214,7 @@ initOverlay(() => { started = true; showOrder(); });
   perf: () => ({ fps: +quality.fps.toFixed(1), pixelRatio: quality.ratio, shadowSize: quality.shadowSize, cap30: quality.cap30,
     tier: quality.cap30 ? 'low (30 fps cap)' : quality.shadowSize < 2048 ? 'medium (smaller shadows)' : quality.ratio < quality.maxRatio ? 'high (reduced resolution)' : 'full' }),
   audio: audioState,
+  shakes: () => shakeLog.slice(),
   anims: () => cooks.map(c => ({ now: c.anim, log: c.animLog.slice() })),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
 };

@@ -21,5 +21,6 @@ console.log('ctrl after lift', await t.page.evaluate(() => [__gk.cooks.map(c => 
 await t.wait(2000);
 console.log('after toss', JSON.stringify(await st()));
 console.log('giant', JSON.stringify(await t.page.evaluate(() => __gk.giantLog())));
+console.log('anims', JSON.stringify(await t.page.evaluate(() => __gk.anims().map(a => [...new Set(a.log.map(l => l.state))]))));
 console.log('errors', t.errors().slice(0, 3), t.errors().length);
 await t.browser.close();

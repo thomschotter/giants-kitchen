@@ -2,7 +2,7 @@ import { save, persist } from '../save/storage';
 import { setVolume, unlockAudio } from '../audio/sfx';
 import { startMusic, setMusicVolume } from '../audio/music';
 import { setReducedMotion } from '../fx/particles';
-import { setZoomScale } from '../render/camera';
+import { setZoomScale, setCameraCalm } from '../render/camera';
 import { releaseAll } from '../input/touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,7 +11,9 @@ export function applySettings() {
   const s = save.settings;
   setVolume(s.volume);
   setMusicVolume(s.music);
-  setReducedMotion(s.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const calm = s.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setReducedMotion(calm); setCameraCalm(calm);
+  document.documentElement.dataset.calm = calm ? '1' : '';
   setZoomScale(s.zoomOut);
   document.documentElement.dataset.contrast = s.highContrast ? '1' : '';
 }

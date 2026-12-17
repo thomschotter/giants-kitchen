@@ -73,7 +73,7 @@ The recipe strip on the left shows the six steps; each one ticks when it happens
 - **Mouse drag** moves the cook nearest the pointer (or the cook on that half of the screen).
 - **Shift held when you release** keeps that cook holding on ("sticky"), so you can then drag the other cook. Click that cook again (without Shift) to release it.
 - **Shift + drag** moves both cooks together, which lets one person test two-cook carrying.
-- Settings: the gear button top right (sound, zoom out, reduced motion, bold player rings). Settings and progress are saved in the browser's local storage.
+- Settings: the gear button top right (sound, music, zoom out, reduced motion, bold player rings). Reduced motion also turns off the camera jolts and the title animation. Settings and progress are saved in the browser's local storage.
 - Add `?fps` to the URL for a frame-rate readout.
 
 ## Testing on a tablet
@@ -122,6 +122,7 @@ src/
   ui/hints.ts        targeting hints (grab ring, hop arrow)
   fx/                voxel debris and particles, both capped
   audio/sfx.ts       all sounds synthesised with WebAudio (no audio files)
+  audio/music.ts     the plucked-guitar music loop and kitchen ambience, also synthesised
   save/storage.ts    settings and progress in localStorage
   ui/overlay.ts      title screen, settings panel, portrait warning
 test/                headless Chrome scripts that drive the game with simulated multi-touch

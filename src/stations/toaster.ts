@@ -17,7 +17,7 @@ import { slices, setToast, SliceData, TOAST } from './slices';
 export const TOASTER = { x: 4.4, z: 6.7, hx: 1.8, hy: 1.3, hz: 1.15 };
 const TOAST_TIME = 5;
 export const toaster = { state: 'empty' as 'empty' | 'loading' | 'loaded' | 'toasting' | 'popping', t: 0, slice: null as Prop | null, rounds: 0 };
-let pad: Pad, glow: THREE.Mesh;
+let pad: Pad, glow: THREE.Mesh, warm: THREE.PointLight;
 const from = new THREE.Vector3(), slotPos = new THREE.Vector3(TOASTER.x, TOASTER.hy * 2 - 0.6, TOASTER.z);
 
 export function buildToaster() {
@@ -37,6 +37,9 @@ export function buildToaster() {
   // orange glow in the slot while toasting
   glow = new THREE.Mesh(new THREE.BoxGeometry(TOASTER.hx * 1.6, 0.05, 0.4), new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0 }));
   glow.position.set(TOASTER.x, TOASTER.hy * 2 + 0.02, TOASTER.z); scene.add(glow);
+  // and a warm light spilling out of the slot onto the table around it (always in the scene, so turning it on costs nothing)
+  warm = new THREE.PointLight(0xff8a3a, 0, 9, 1.6);
+  warm.position.set(TOASTER.x, TOASTER.hy * 2 + 0.8, TOASTER.z); scene.add(warm);
   // the lever on the front, facing the middle of the table
   pad = makePad({ x: TOASTER.x + 1.0, z: TOASTER.z - TOASTER.hz - 1.05, hx: 0.45, hz: 0.42, top: 1.95, down: 0.95, color: 0x2f2f34, knob: 0x4a4a52, onPress: () => press() });
   padPost(pad, 0x7d7c84);
@@ -63,6 +66,7 @@ export function stepToaster(dt: number) {
   toaster.t += dt;
   const gm = glow.material as THREE.MeshBasicMaterial;
   gm.opacity += ((toaster.state === 'toasting' ? 0.85 : 0) - gm.opacity) * Math.min(1, dt * 4);
+  warm.intensity = gm.opacity * (5 + Math.sin(toaster.t * 13) * 0.6 + Math.sin(toaster.t * 7.3) * 0.5);
   if (toaster.state === 'empty') {
     // a slice let go next to the toaster gets slurped into the slot
     for (const p of slices) {
