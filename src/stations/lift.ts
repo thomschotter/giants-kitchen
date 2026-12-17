@@ -12,9 +12,9 @@ import { sfx } from '../audio/sfx';
 // One cook stands on the brass pad and holds it down; while it is held, the lift platform beside the spice shelf
 // rises. The other cook (or anything put on the platform) rides up to the shelf, where the garnish lives.
 // Step off the pad and the lift sinks back down, gently. Garnish on the plate makes the giant very happy.
-export const SHELF = { x: -6.0, z: -7.9, hx: 1.25, hz: 1.05, top: 3.2 };
-export const LIFT = { x: -3.85, z: -7.9, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
-export const LIFT_PAD = { x: -1.7, z: -5.3 };
+export const SHELF = { x: -3.7, z: -7.9, hx: 1.25, hz: 1.05, top: 3.2 };
+export const LIFT = { x: -1.55, z: -7.9, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
+export const LIFT_PAD = { x: 0.0, z: -4.6 };
 export const lift = { y: LIFT.low, held: false, rides: 0, heldBy: null as number | null };
 let body: RAPIER.RigidBody, g: THREE.Group, pad: Pad;
 export const garnish: Prop[] = [];

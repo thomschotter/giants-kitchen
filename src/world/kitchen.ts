@@ -320,8 +320,8 @@ export function buildKitchen() {
   buildTable();
   decorTowel();
   decorCrumbs();
-  saltShaker(-0.6, -8.0, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
-  saltShaker(0.7, -7.5, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
+  saltShaker(-1.3, 7.9, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
+  saltShaker(-0.1, 8.2, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
   makeSponge(-2.4, 5.2);
   const bowl = mixingBowl(10.8, 5.4);
   butterDish(0.5, 6.9);

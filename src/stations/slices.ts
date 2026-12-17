@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAPIER } from '../physics/world';
+import { RAPIER, world } from '../physics/world';
 import { addProp, props, Prop } from '../interact/props';
 import { cooks } from '../characters/cook';
 import { addMess } from '../world/mess';
@@ -202,13 +202,18 @@ export function stepSpreading(dt: number) {
 }
 /** a slice left resting on its edge or propped against something tips over flat, so it can be buttered and plated */
 const up = new THREE.Vector3(0, 1, 0), tq = new THREE.Vector3();
+const downRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 function flop(s: Prop, d: SliceData, dt: number) {
   if (s.grabbers.size || !s.body.isDynamic()) { d.edgeT = 0; s.body.setLinearDamping(0); return; }
   const v = s.body.linvel(), w = s.body.angvel();
   const r = s.body.rotation(); q.set(r.x, r.y, r.z, r.w);
   ax.set(1, 0, 0).applyQuaternion(q);
   // a slice lying flat stays put (like bread sticking to the table) so a cook scrubbing butter over it doesn't shove it away
-  s.body.setLinearDamping(Math.abs(ax.y) > 0.8 && Math.abs(v.y) < 0.5 ? 25 : 0);
+  // (only when it is actually resting on something: at the top of a plate-assist arc it is flat and slow too)
+  const flat = Math.abs(ax.y) > 0.8 && Math.abs(v.y) < 0.5;
+  let resting = false;
+  if (flat) { const t = s.body.translation(); downRay.origin = { x: t.x, y: t.y, z: t.z }; resting = !!world.castRay(downRay, 0.45, true, undefined, undefined, undefined, s.body); }
+  s.body.setLinearDamping(resting ? 25 : 0);
   if (Math.abs(ax.y) > 0.8 || Math.hypot(v.x, v.y, v.z) > 0.4 || Math.hypot(w.x, w.y, w.z) > 0.6) { d.edgeT = 0; return; }
   d.edgeT = (d.edgeT ?? 0) + dt;
   if (d.edgeT < 0.5) return;

@@ -33,7 +33,11 @@ export function castDown(x: number, z: number, fromY = 12, filter = grp(ALL, GR.
 
 /** ballistic velocity that takes a body from where it is to (tx,ty,tz) in T seconds */
 export function launchTo(body: RAPIER.RigidBody, tx: number, ty: number, tz: number, T: number) {
-  const p = body.translation();
+  // lift it clear of whatever it rests on first: launched while touching the table, the contact solver ate most of
+  // the throw (and could turn it sideways), so a toast let go beside the plate landed short of it
+  const p0 = body.translation(), p = { x: p0.x, y: p0.y + 0.2, z: p0.z };
+  body.setTranslation(p, true);
+  body.setLinearDamping(0);
   const v = { x: (tx - p.x) / T, y: (ty - p.y + 0.5 * CFG.g * T * T) / T, z: (tz - p.z) / T };
   body.setLinvel(v, true);
   return v;
