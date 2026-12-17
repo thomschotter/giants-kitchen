@@ -240,7 +240,7 @@ export function makeSugarCube(x: number, z: number): Prop {
   return addProp({ name: 'sugar', kind: 'thing', object: mesh(geo), mass: 0.8, material: 'ceramic', shapes: [RAPIER.ColliderDesc.cuboid(n * s / 2, n * s / 2, n * s / 2)], spawn: { x, y: n * s / 2 + 0.01, z, rotY: Math.random() }, friction: 0.7 });
 }
 
-export function makeRollingPin(x: number, z: number): Prop {
+export function makeRollingPin(x: number, z: number, rotY = 0): Prop {
   // lies across the table and rolls when pushed
   const s = 0.1, L = 64, r = 6;
   const geo = vox(2 * r + 1, 2 * r + 1, L, s, (xx, y, zz) => {
@@ -257,7 +257,7 @@ export function makeRollingPin(x: number, z: number): Prop {
     name: 'rolling pin', kind: 'utensil', object: o, mass: 6, material: 'wood',
     shapes: [RAPIER.ColliderDesc.cylinder((L - 18) * s / 2, (r + 0.4) * s).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }),
       RAPIER.ColliderDesc.cylinder(L * s / 2, 0.27).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })],
-    spawn: { x, y: r * s + 0.05, z }, friction: 0.9, restitution: 0.05, angularDamping: 0.15, linearDamping: 0.05,
+    spawn: { x, y: r * s + 0.05, z, rotY }, friction: 0.9, restitution: 0.05, angularDamping: 0.15, linearDamping: 0.05,
   });
 }
 
@@ -305,17 +305,16 @@ export function buildKitchen() {
   decorCrumbs();
   saltShaker(-1.5, -7.2, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
   saltShaker(0.6, -7.6, 0x6f6a66, 0xb9c0c8, 0xc4553a);
-  const bowl = mixingBowl(9.6, 4.6);
+  const bowl = mixingBowl(10.8, 5.4);
   butterDish(0.5, 6.9);
   makeButter(0.5, 6.9);
   for (let i = 0; i < 4; i++) makeBlueberry(bowl.x + Math.cos(i * 1.7) * 1.2, bowl.z + Math.sin(i * 1.7) * 1.2);
-  makeStrawberry(5.5, 6.2, 0.4);
-  makeStrawberry(12.2, -0.5, 1.9);
-  makeTomato(11.6, -4.2);
-  makeBread(6.8, -6.4, 0.15);
-  makeRollingPin(8.8, -1.2);
-  makeWoodenSpoon(-4.8, -5.5, 0.5);
-  makeCuttingBoard(10.5, -7.2, 0.05);
+  makeStrawberry(-4.2, 2.8, 0.4);
+  makeStrawberry(-12.4, 6.4, 1.9);    // clear of the walk to the pan handle
+  makeTomato(-2.8, -4.6);
+  makeRollingPin(12.4, 2.4, 0);       // out of the toaster's landing zone
+  makeWoodenSpoon(-4.6, 7.4, 0.2);
+  // (the loaf now lives on the chopping station's bread board, see stations/chopping.ts)
   for (let i = 0; i < 4; i++) makeSugarCube(-1.6 + i * 0.9, 2.6 + (i % 2) * 0.7);
   return { bowl };
 }

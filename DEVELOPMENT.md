@@ -2,9 +2,124 @@
 
 ## Current version
 
-**0.1, Tiny Kitchen Prototype** (December 2026). Status: built, tested in headless Chrome only, waiting for QA approval before 0.2.
+**0.2, Cooking Fundamentals** (December 2026). Status: built, tested in headless Chrome only, waiting for QA approval before 0.3.
 
-## Implemented in 0.1
+## Implemented in 0.2
+
+One complete recipe, the **Giant Breakfast**: crack an egg into the pan, slice bread, toast it, butter it, put the fried
+egg and the toast on the plate, ring the bell.
+
+- **"Hop on it to make it go"**: every machine is worked by a cook hopping onto a pad (a lever top that sinks when landed
+  on). Hop magnets pull a hop onto a pad when the finger is near it, and a finger on a pad never grabs the object lying
+  next to it.
+- **Chopping station**: a bread board with a loaf that slides along a rail. Push the loaf under the guillotine knife,
+  then hop on the knife lever: a slice of 0.6–0.8 units is cut off and topples onto the board. The loaf gets shorter,
+  and a fresh loaf arrives when only the heel is left. Fruit, butter and sugar under the blade are chopped into debris
+  and come back later. A cook under the blade is knocked aside, not hurt.
+- **Toaster**: let go of a slice anywhere near the toaster (within about 6 units) and it slides into the slot. Hop on the
+  lever: 5 s later the toast pops out onto the table. Each round goes bread → golden → dark → burnt. Pressing with no
+  bread just boings the cook.
+- **Butter spreading**: carry the butter (one cook can) and drag it across a slice. Each face has a 10 × 10 butter grid
+  that is painted where the butter passes; warm toast slowly melts butter resting on it. The butter shrinks as it is
+  used and a new pat appears on the dish when it runs out. Assists: the held butter lifts over a slice instead of
+  shoving it, a slice lying flat stays put, and a cook holding the butter steps up onto the toast.
+- **Slices settle flat**: a slice left on its edge or propped on something tips itself flat after half a second.
+- **Physical egg cracking**: unchanged from 0.1 (spoon catapult; the egg cracks when it lands in the pan, breaks if dropped hard).
+- **Frying pan**: the egg fries raw → perfect → brown → burnt. Hop on the pan-handle pad to flip the fried egg out onto
+  the plate. The flip is a guided arc (the egg does one full turn in the air), so nothing in the way can knock it off
+  course. A new egg appears in the nest 3 s later.
+- **Plate**: a plate prop beside the pan; the game knows what is on it (items and any cooks standing on it). Let go of
+  toast or a fried egg within about 3 units of the plate's rim and it hops on, over the cook who carried it.
+- **Recipe tracking**: an order card at the start, then a strip of six step icons that tick off as they happen (crack,
+  slice, toast, butter, plate, serve). Butter counts once a toast is a third covered.
+- **Serving**: ring the bell. Cooks on the plate are lifted off first; an empty plate gets a "hmph"; otherwise the food
+  flies to the giant, who comments on what was actually on the plate (never a fail state), then an end-of-meal summary
+  card with a title and stats, and a "Cook another breakfast" button.
+- **Camera**: tilted a little more than in 0.1 (Tom's choice), still mostly top-down. It moves 5× slower while fingers
+  are down, so finger targets don't drift.
+- **Cook recovery**: a cook stuck on an edge (not grounded, almost not moving for 0.45 s) is treated as standing.
+- **Grabbing**: stricter, to stop accidental pick-ups: the finger must be nearly still (under 0.8 units/s, or under 1.04
+  after resting 0.6 s) and the cook touching the object.
+- **QA hook**: `window.__gk.stations()` returns recipe steps, chopping (state, slices cut, loaf length and position),
+  toaster (state, timer, rounds), slices (toast stage, butter coverage 0–1, position, held), butter left, pan (on, time,
+  doneness), plate contents and serving state. `__gk.makeSlice`, `__gk.setToast`, `__gk.tipPan`, `__gk.recipe`,
+  `__gk.PAN`, `__gk.PLATE` help set up scenes.
+- Layout: rolling pin and a strawberry moved out of the toast landing area and the walk to the pan handle. Slices are
+  0.6–0.8 thick and topple gently so they stay on the board.
+
+## Known issues (0.2)
+
+- Not yet run on a real tablet (see Testing). Butter scrubbing, lever hops and the feel of the assists need a real-finger check.
+- The scripted one-take breakfast (`test/breakfast.mjs`) has not yet finished all six steps in a single run. Each run
+  failed at a different step, each time because of where physics put something (a slice ending at the table edge,
+  the toast landing on another prop, a short spoon stomp) or a scripted finger missing its target. Every step
+  passes on its own; see Testing. The two failures that were game problems (the flip missing the plate, toast not
+  making it onto the plate) are fixed.
+- The spoon launch still depends on where the cook lands on the handle; a short stomp can drop the egg on the table
+  (unchanged from 0.1).
+- Toast now pops onto a fixed clear spot of the table (aimed arc) after it landed on the mixing bowl and a cook in
+  earlier runs. Checked in one run since (landed flat at 7.7, 1.2 and was buttered to 0.82); a cook standing there
+  will still catch it.
+- Bundle is 2.6 MB (0.9 MB gzipped).
+
+## Testing results (0.2)
+
+Headless Chrome (SwiftShader software rendering, 900 × 620, about 10–15 fps) with simulated multi-touch over the Chrome
+DevTools Protocol. Finger paths are now paced by the real clock. Timings and feel are **not** representative of a tablet.
+
+| Test | Result |
+| --- | --- |
+| Type check and production build | Pass |
+| No page errors during any 0.2 run | Pass (0 errors in every run) |
+| Blue pushes the loaf along its rail under the knife | Pass in every one-take run |
+| Red hops on the knife lever, a slice is cut, loaf shortens, "slice" step ticks | Pass in every one-take run |
+| Blue grabs the slice and carries it to the toaster, it slides in | Pass in most of 7 one-take runs. Failed twice when the slice was let go just outside the assist radius (widened from 5.2 to about 6 units after that) and once when Blue did not pick up a slice lying at the table edge |
+| Red hops on the toaster lever, toast pops golden after 5 s, "toast" step ticks | Pass whenever the slice was loaded |
+| Red carries the butter and scrubs a toast, "butter" step ticks | Pass: coverage 1.0 in the isolated test, 0.42 to 0.63 in the 4 one-take runs where the toast lay flat on the table. Failed when the popped toast landed on another prop; the pop is now aimed at a clear spot |
+| Egg in spoon, Blue stomps the handle, egg cracks into the pan, frying starts | Pass in the isolated test and in most one-take runs; a short stomp sometimes drops the egg on the table |
+| Blue hops on the pan handle when the egg is done, fried egg lands on the plate | Pass 3 of 3 (`test/flip.mjs`) and in the one-take run with the guided arc; before it, it missed the plate in 2 one-take runs |
+| Red carries a toast across the table and lets go beside the plate, toast ends on the plate | Pass (`test/plate.mjs`) with the plate assist; failed twice before it |
+| Toast + fried egg on plate, bell rung, food flies to giant, verdict, summary card | Pass (`test/serve.mjs`: "Michelin Star-ish", all six steps ticked) |
+| Empty plate + bell: giant says "hmph", no summary | Pass |
+| Real tablet, real fingers, sound, 60 fps on device | **Not tested** |
+
+Test scripts: `test/breakfast.mjs` (whole meal in one take, `ONLY=chop,toast,...` to run parts), `test/serve.mjs`
+(pan flip, plate and bell from a placed setup), `test/flip.mjs` (pan flip repeated, `N=4`), `test/plate.mjs` (carry toast to the plate), `test/fingers.mjs` (per-cook finger driver), plus the 0.1 scripts.
+
+## Priorities
+
+1. QA approval of 0.2.
+2. Real-tablet check of butter scrubbing, lever hops and the plate/bell.
+3. Make the toast pop and spoon launch land more predictably.
+
+## Next milestone
+
+**0.3** as defined in the brief's roadmap, starting only after the QA thread approves 0.2.
+
+## Technical decisions (all versions)
+
+- **Controls: "drag your cook" instead of virtual joysticks (deliberate deviation from brief section 11).**
+  Tom chose this on 17 Dec 2026 after the prototype. Reasons: no on-screen controls to learn, works for any number of
+  fingers, readable from both sides of the table. A joystick + contextual button scheme can be revisited later if needed.
+- **Seating**: players sit on opposite long sides; Red near, Blue far. A finger picks the nearest free cook on screen,
+  otherwise the cook of the player on that half of the screen.
+- **Hosting**: GitHub + Cloudflare Pages (Tom's choice). The private Claude test link is built with `--mode artifact`,
+  which loads three.js and Rapier from jsDelivr instead of bundling them.
+- **Physics**: fixed 60 Hz step with interpolation; capsules with locked rotation for cooks; convex/simple colliders only.
+- **Rapier WASM** is inlined (rapier3d-compat), so the build is plain static files with no special server headers.
+- **Camera** (0.2): Tom chose "top-down, a bit more tilt" over a three-quarter view. `camTilt` 0.3 → 0.42 rad.
+- **Machines are worked by hopping on pads** (0.2): the same "hop onto it" gesture as the spoon and bell, so there is still
+  no button or extra control to learn.
+- **Procedural assets only**: voxel models built in code, sounds synthesised. External: Fredoka font (OFL) from Google Fonts.
+
+
+---
+
+# History
+
+## Version 0.1, Tiny Kitchen Prototype
+
+### Implemented in 0.1
 
 Everything below exists in the code. The "Testing" section says which parts were actually exercised.
 
@@ -35,20 +150,7 @@ Everything below exists in the code. The "Testing" section says which parts were
 - Dynamic quality: render scale, then shadow size, then a steady 30 fps cap.
 - Debug hook `window.__gk` (cooks, props, egg, giant, physics world, quality/fps, camera, toScreen, info) for automated tests.
 
-## Technical decisions
-
-- **Controls: "drag your cook" instead of virtual joysticks (deliberate deviation from brief section 11).**
-  Tom chose this on 17 Dec 2026 after the prototype. Reasons: no on-screen controls to learn, works for any number of
-  fingers, readable from both sides of the table. A joystick + contextual button scheme can be revisited later if needed.
-- **Seating**: players sit on opposite long sides; Red near, Blue far. A finger picks the nearest free cook on screen,
-  otherwise the cook of the player on that half of the screen.
-- **Hosting**: GitHub + Cloudflare Pages (Tom's choice). The private Claude test link is built with `--mode artifact`,
-  which loads three.js and Rapier from jsDelivr instead of bundling them.
-- **Physics**: fixed 60 Hz step with interpolation; capsules with locked rotation for cooks; convex/simple colliders only.
-- **Rapier WASM** is inlined (rapier3d-compat), so the build is plain static files with no special server headers.
-- **Procedural assets only**: voxel models built in code, sounds synthesised. External: Fredoka font (OFL) from Google Fonts.
-
-## Known issues
+### Known issues (0.1)
 
 - Not yet run on a real iPad or Android tablet; real-finger feel, real frame rate and sound are untested (see Testing).
 - In headless tests the breakfast loop (spoon launch → egg in pan) succeeded in 3 of 4 scripted runs; in the fourth the
@@ -60,7 +162,7 @@ Everything below exists in the code. The "Testing" section says which parts were
 - When the camera is zoomed in on the cooks, the giant's face can be off screen.
 - Bundle is 2.6 MB (0.9 MB gzipped), mostly three.js + Rapier WASM.
 
-## Testing results (0.1)
+### Testing results (0.1)
 
 All tests ran in headless Chrome 158 (SwiftShader software rendering, 900 × 620) with simulated multi-touch via
 Chrome DevTools Protocol. Software rendering runs at about 10–15 fps, so timings and feel are **not** representative.
@@ -80,13 +182,3 @@ Chrome DevTools Protocol. Software rendering runs at about 10–15 fps, so timin
 | Real tablet, real fingers, sound, 60 fps on device | **Not tested** |
 
 Test scripts: `test/carry.mjs`, `test/misc.mjs`, `test/loop.mjs`, `test/look.mjs`.
-
-## Priorities
-
-1. Feedback from Tom on a real tablet (feel of dragging, grab, carry speed, camera).
-2. QA approval of 0.1.
-3. Fix whatever QA and the device test find before starting 0.2.
-
-## Next milestone
-
-**0.2** as defined in the brief's roadmap, starting only after the QA thread approves 0.1.

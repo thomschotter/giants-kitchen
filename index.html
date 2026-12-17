@@ -41,6 +41,28 @@ canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 @media (orientation:portrait) and (max-width:1100px){#rot{display:grid}}
 #fps{position:fixed;left:8px;bottom:8px;color:#fff;font:14px system-ui;background:#0008;padding:2px 6px;border-radius:4px;pointer-events:none;z-index:4}
 @media (prefers-reduced-motion:reduce){#title h1{animation:none}}
+/* the recipe card: a column of pictures on the giant's end of the table, readable from both long sides */
+#recipe{position:fixed;left:max(10px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:3;pointer-events:none;transition:all .6s cubic-bezier(.3,1.4,.5,1)}
+#recipe.hidden{opacity:0}
+#recipe.big{left:50%;transform:translate(-50%,-50%) scale(1);flex-direction:row;gap:14px;background:rgba(251,243,228,.95);padding:18px 22px;border-radius:26px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+#recipe.big .step{width:96px;height:96px}
+.step{position:relative;width:60px;height:60px;border-radius:16px;background:rgba(251,243,228,.92);padding:6px;box-shadow:0 3px 8px rgba(0,0,0,.25);transition:all .3s}
+.step .tick{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.8,.5,1)}
+.step.done .tick{transform:scale(1)}
+.step.done .pic{opacity:.45}
+.step.now{box-shadow:0 0 0 4px #ffd25e,0 3px 10px rgba(0,0,0,.3);animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:scale(1.08)}}
+#say{position:fixed;left:max(84px,calc(env(safe-area-inset-left) + 84px));top:16px;max-width:min(460px,60vw);background:#fffaf0;color:var(--ink);border-radius:22px;padding:12px 18px;font-size:clamp(17px,2.2vw,22px);box-shadow:0 10px 26px rgba(0,0,0,.3);z-index:4;transition:opacity .4s;pointer-events:none}
+#say p{margin:4px 0}
+#summary{z-index:7;background:rgba(30,18,10,.55)}
+.sum{text-align:center;width:min(560px,94vw)}
+.sum-top{width:88px;height:88px;margin:-6px auto 4px}
+.sum h2{font-size:clamp(28px,4vw,38px);margin:0}
+.sum .sub{margin:4px 0 14px;color:#7a5a40;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:#f3e6cf;border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;font-size:14px;color:#6a4a30}
+.stat b{font-size:26px;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.step.now{animation:none}}
 </style>
 </head>
 <body>

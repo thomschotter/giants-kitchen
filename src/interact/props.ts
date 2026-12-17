@@ -27,6 +27,10 @@ export interface PropDef {
   respawnDelay?: number;
   /** soft-landing on spawn so a dropped-in replacement never breaks on arrival */
   dropIn?: boolean;
+  /** slides along x only, never turns (the loaf on the bread-board rail) */
+  rail?: boolean;
+  /** set by stations: toast doneness, butter coverage... */
+  data?: Record<string, any>;
 }
 
 export class Prop {
@@ -59,6 +63,7 @@ export class Prop {
     const s = this.def.spawn;
     const d = RAPIER.RigidBodyDesc.dynamic().setTranslation(s.x, s.y + (drop ? 5 : 0), s.z)
       .setCcdEnabled(true).setAngularDamping(this.def.angularDamping ?? 0.5).setLinearDamping(this.def.linearDamping ?? 0.05);
+    if (this.def.rail) d.enabledTranslations(true, false, false).lockRotations();
     if (s.rot) d.setRotation(s.rot); else if (s.rotY) d.setRotation({ x: 0, y: Math.sin(s.rotY / 2), z: 0, w: Math.cos(s.rotY / 2) });
     this.body = world.createRigidBody(d);
     this.body.userData = { prop: this };
@@ -113,6 +118,12 @@ export class Prop {
 
 export const props: Prop[] = [];
 export function addProp(def: PropDef) { const p = new Prop(def); props.push(p); return p; }
+/** take a prop out of the game for good (an eaten slice of toast) */
+export function retireProp(p: Prop) {
+  if (p.alive) p.remove();
+  p.object.parent?.remove(p.object);
+  const i = props.indexOf(p); if (i >= 0) props.splice(i, 1);
+}
 export function propOf(col: RAPIER.Collider | null | undefined): Prop | null {
   const b = col?.parent();
   return (b?.userData as any)?.prop ?? null;

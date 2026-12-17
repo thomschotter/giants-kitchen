@@ -1,29 +1,40 @@
 import * as THREE from 'three';
 import { CFG } from './config';
-import { initPhysics, world } from './physics/world';
+import { initPhysics, world, RAPIER } from './physics/world';
 import { renderer, scene, trackFrame, quality, setResizeHook } from './render/renderer';
-import { camera, frameCamera, resizeCamera } from './render/camera';
+import { camera, frameCamera, resizeCamera, setFingersDown } from './render/camera';
 import { buildKitchen } from './world/kitchen';
 import { buildGiant, updateGiant, rescue, giant, HEAD } from './world/giant';
 import { buildBreakfast, stepBreakfast, postStepBreakfast, frameBreakfast, focusPoints, debugBreakfast, egg } from './world/breakfast';
 import { Cook, cooks } from './characters/cook';
 import { props } from './interact/props';
 import { tryGrab, grabForces } from './interact/grab';
-import { initInput, updateTargets, onFirstTouch } from './input/touch';
+import { initInput, updateTargets, onFirstTouch, fingerCount } from './input/touch';
 import { updateParticles, puff } from './fx/particles';
 import { updateDebris, kickDebris, debris } from './fx/debris';
 import { sfx } from './audio/sfx';
 import { on } from './core/events';
 import { initOverlay } from './ui/overlay';
 import { save, persist } from './save/storage';
+import { initPads, stepPads } from './stations/pad';
+import { buildChopping, stepChopping, chopDebug } from './stations/chopping';
+import { buildToaster, stepToaster, toasterDebug } from './stations/toaster';
+import { buildPlate, PLATE, initPlateAssist } from './stations/plate';
+import { slices, stepSpreading, coverage, spread, TOAST, makeSlice, setToast } from './stations/slices';
+import { initRecipe, stepRecipe, showOrder, recipeDebug } from './recipes/recipe';
 
 await initPhysics();
 
 // ---------------------------------------------------------------- build the world
 document.body.prepend(renderer.domElement);
+initPads();
 buildKitchen();
 buildGiant();
+buildPlate(); initPlateAssist();
 buildBreakfast();
+buildChopping();
+buildToaster();
+initRecipe();
 cooks.push(new Cook(0, { body: 0xd8483a, hat: 0xe8604c, mark: 'dot' }, 0xff6a4d, 1.0, { x: 2.2, z: 4.4 }));
 cooks.push(new Cook(1, { body: 0x3d6fd6, hat: 0x5487ea, mark: 'stripe' }, 0x4d9bff, 1.22, { x: 2.2, z: -4.4 }));
 const [RED, BLUE] = cooks;
@@ -36,6 +47,7 @@ addEventListener('resize', resize);
 setResizeHook(resize);
 resize();
 initInput(renderer.domElement);
+setFingersDown(() => fingerCount() > 0);
 onFirstTouch(() => setTimeout(() => giant.react('eager'), 300));
 
 // ---------------------------------------------------------------- world events
@@ -50,7 +62,6 @@ on('confetti', () => {
   const cols = [0xff6a4d, 0x4d9bff, 0xffd23a, 0x7cd36a, 0xff9ad5];
   for (let i = 0; i < 40; i++) puff(HEAD.x + 4.5, 3.5, (Math.random() - 0.5) * 8, { n: 1, color: cols[i % 5], size: 0.16, spread: 3, up: 5, life: 1.8, grav: -6, drag: 0.8 });
 });
-on('meal:served', () => { save.progress.mealsServed++; persist(); });
 on('prop:break', ({ prop }) => { if (prop === egg) { save.progress.eggsCracked++; persist(); } });
 
 // ---------------------------------------------------------------- simulation
@@ -59,6 +70,9 @@ function step(dt: number) {
   for (const c of cooks) { const t = c.body.translation(); c.prev = { p: new THREE.Vector3(t.x, t.y, t.z) }; }
   for (const p of props) if (p.alive) { const t = p.body.translation(), r = p.body.rotation(); p.prev = { p: new THREE.Vector3(t.x, t.y, t.z), q: new THREE.Quaternion(r.x, r.y, r.z, r.w) }; }
   stepBreakfast(dt);
+  stepPads(dt);
+  stepChopping(dt);
+  stepToaster(dt);
   for (const c of cooks) {
     if (!c.rescuing && c.pos.y < CFG.fallY) rescue(c);
     c.step(dt);
@@ -68,6 +82,7 @@ function step(dt: number) {
   sanitizeBodies();
   world.step();
   postStepBreakfast();
+  stepSpreading(dt);
   for (const p of props) p.check(dt);
   // cooks running into each other bounce apart with a boing
   bumpCD -= dt;
@@ -141,6 +156,7 @@ function frame(now: number) {
     if (Math.hypot(v.x, v.z) > 1 && chantT <= 0) { chantT = 0.32; chantI ^= 1; sfx.hup(cooks[chantI].pitch); }
   }
   frameBreakfast(dt);
+  stepRecipe(dt);
   const look = cooks[Math.floor(time / 3) % 2].parts.root.position;
   updateGiant(dt, look);
   updateDebris(dt);
@@ -162,12 +178,27 @@ function frame(now: number) {
 }
 frameCamera([], 0, true);
 requestAnimationFrame(frame);
-initOverlay(() => { started = true; giant.react('eager'); });
+initOverlay(() => { started = true; showOrder(); });
 
 // test hook (used by the automated browser tests)
 (window as any).__gk = {
   cooks, props, egg: () => egg, giant, world, quality, debris, ...debugBreakfast, camera,
   started: () => { started = true; },
   toScreen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
+  recipe: recipeDebug, RAPIER, on,
+  /** station states for the QA checks */
+  stations: () => ({
+    recipe: { ...recipeDebug.recipe.steps },
+    chopping: { state: chopDebug.chop.state, slicesCut: chopDebug.chop.slices, loafLength: +chopDebug.chop.loafLength.toFixed(2), loafX: chopDebug.loaf?.alive ? +chopDebug.loaf.body.translation().x.toFixed(2) : null, bladeX: chopDebug.KX },
+    toaster: { state: toasterDebug.toaster.state, t: +toasterDebug.toaster.t.toFixed(2), rounds: toasterDebug.toaster.rounds },
+    slices: slices.filter(s => s.alive).map(s => { const t = s.body.translation(); return { toast: TOAST[(s.def.data as any).toast], butter: +coverage(s).toFixed(2), x: +t.x.toFixed(2), y: +t.y.toFixed(2), z: +t.z.toFixed(2), held: s.grabbers.size }; }),
+    butterLeft: spread.butterLeft,
+    pan: { on: debugBreakfast.fry.on, t: +debugBreakfast.fry.t.toFixed(1), stage: debugBreakfast.fry.on ? debugBreakfast.fryStage() : null },
+    plate: recipeDebug.plateContents(),
+    serving: recipeDebug.recipe.serving,
+  }),
+  chop: chopDebug, toasterDebug, PLATE, makeSlice, setToast, slices,
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, bodies: world.bodies.len() }),
 };
+// keep the live getters (a spread copies their value once)
+Object.defineProperties((window as any).__gk, Object.getOwnPropertyDescriptors(debugBreakfast));

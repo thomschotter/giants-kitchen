@@ -3,6 +3,8 @@ import { vox, hashCell } from '../voxel/mesher';
 import { scene, mesh, MAT } from '../render/renderer';
 import { world, RAPIER, GR, ALL, grp, fixedBox, qz, qy, launchTo } from '../physics/world';
 import { addProp, Prop } from '../interact/props';
+import { makePad, padPost, Pad } from '../stations/pad';
+import { plate, PLATE } from '../stations/plate';
 import { cooks, Cook, setHopSnap } from '../characters/cook';
 import { spawnDebris } from '../fx/debris';
 import { puff } from '../fx/particles';
@@ -20,6 +22,10 @@ export const STOVE = { x: -10.0, z: 0, h: 2.6, hw: 1.6 };
 export const PAN = { x: STOVE.x, z: 0, y: STOVE.h + 0.1, r: 1.35 };
 export const BELL = { x: -7.2, z: 4.4, h: 0.9 };
 const SP = { px: -3.9, py: 0.62, rest: -0.3, up: 0.62, ang: -0.3, state: 'rest', t: 0, bowlLX: 1.77, bowlLY: 0.04, bowlRot: 0.3 };
+const HANDLE = { top: 1.55 };
+const panG = new THREE.Group();
+let handlePad: Pad, panTilt = 0;
+export let friedEgg: Prop | null = null;
 let spoonBody: RAPIER.RigidBody, spoonG: THREE.Group, bellCol: RAPIER.Collider, bellG: THREE.Group;
 export let egg: Prop;
 const spoonLocal = (lx: number, ly: number, ang = SP.ang) => ({ x: SP.px + lx * Math.cos(ang) - ly * Math.sin(ang), y: SP.py + lx * Math.sin(ang) + ly * Math.cos(ang) });
@@ -59,9 +65,14 @@ export function buildBreakfast() {
       if (r > 13.6) return y === 4 ? 0x55555c : 0x2f2f34;
       return null;
     }, [n / 2, 0, n / 2]), MAT.metal);
-    m.position.set(PAN.x, PAN.y - 0.06, PAN.z); scene.add(m);
-    const handle = mesh(vox(20, 2, 3, 0.1, (x) => (x < 4 ? 0x2f2f34 : 0x7a4a2a), [0, 0, 1.5]));
-    handle.position.set(PAN.x + PAN.r + 0.1, PAN.y + 0.15, PAN.z); handle.rotation.z = 0.12; scene.add(handle);
+    panG.position.set(PAN.x, PAN.y, PAN.z); scene.add(panG);
+    m.position.y = -0.06; panG.add(m);
+    // the handle reaches down toward the plate side; its end is a pad a cook can hop onto
+    const L = 2.2, drop = PAN.y + 0.15 - HANDLE.top, len = Math.hypot(L, drop);
+    const handle = mesh(vox(3, 2, Math.round(len / 0.1), 0.1, (x, y, z) => (z < 4 ? 0x2f2f34 : 0x7a4a2a), [1.5, 1, 0]));
+    handle.position.set(0, 0.15, -PAN.r - 0.05); handle.rotation.x = Math.atan2(drop, L); handle.rotation.y = Math.PI; panG.add(handle);
+    handlePad = makePad({ x: PAN.x, z: PAN.z - PAN.r - 0.05 - L - 0.35, hx: 0.5, hz: 0.45, top: HANDLE.top, down: HANDLE.top - 0.6, color: 0x7a4a2a, knob: 0x8e5a34, onPress: (c) => tipPan(c) });
+    padPost(handlePad, 0x5e3e24);
   }
   // spoon catapult on a sugar-cube fulcrum
   spoonBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(SP.px, SP.py, 0).setRotation(qz(SP.rest)));
@@ -117,7 +128,7 @@ export function buildBreakfast() {
     return null;
   });
   on('cook:land', ({ cook }: { cook: Cook }) => onLand(cook));
-  for (const t of [0, 1]) arrows.push(makeArrow());
+  for (const t of [0, 1, 2]) arrows.push(makeArrow());
 }
 
 // ---------------------------------------------------------------- the egg
@@ -157,6 +168,7 @@ function crackOnTable(w: { x: number; y: number; z: number }, v: { x: number; y:
 }
 function crackInPan() {
   const p = egg.body.translation();
+  if (fry.on) { egg.break(p, { x: 0, y: -2, z: 0 }); return; }      // one egg at a time in this pan
   egg.remove();
   sfx.crack(); sfx.splat();
   spawnDebris({ x: p.x, y: PAN.y + 0.3, z: p.z }, { x: 0, y: 0, z: 0 }, 10, [0xf6e8d2, 0xeedcc0, 0xfdf6ea], [0.18, 0.32], 3.5);
@@ -284,9 +296,41 @@ function onLand(c: Cook) {
   }
 }
 
-// ---------------------------------------------------------------- serving
+// ---------------------------------------------------------------- tipping the egg out of the pan
+function tipPan(c: Cook) {
+  panTilt = 1;
+  if (!fry.on) { setTimeout(() => handlePad.release(), 400); giant.react('puzzled'); return; }
+  const from = fry.group.position.clone();
+  fry.on = false;
+  const stage = fryStage();
+  // the egg in the pan becomes a real object you can carry (its own copy of the fried-egg model)
+  const g = fry.group.clone(true);
+  g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.material = (m.material as THREE.Material).clone(); });
+  g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.position.set(0, 0, 0);
+  fry.group.visible = false;
+  friedEgg = addProp({
+    name: 'fried egg', kind: 'ingredient', object: g, mass: 1.2, material: 'food',
+    shapes: [RAPIER.ColliderDesc.cylinder(0.06, 0.95)], spawn: { x: from.x, y: from.y + 0.3, z: from.z },
+    friction: 1, restitution: 0, angularDamping: 2, data: { stage, t: fry.t },
+  });
+  // aim for the plate if it is anywhere near, otherwise onto the table on the handle side.
+  // The flip is a scripted arc (the body rides it kinematically), so nothing in the way can knock it off course.
+  const pt = plate?.alive ? plate.body.translation() : null;
+  const near = !!pt && Math.hypot(pt.x - PAN.x, pt.z - PAN.z) < 9;
+  const to = new THREE.Vector3(near ? pt!.x + (Math.random() - 0.5) * 0.4 : PAN.x, (near ? pt!.y : 0) + 0.35, near ? pt!.z + (Math.random() - 0.5) * 0.4 : PLATE.z);
+  friedEgg.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+  flip = { p: friedEgg, from: new THREE.Vector3(from.x, from.y + 0.3, from.z), to, t: 0, T: 0.9 };
+  friedEgg.noGrab = 1.2;
+  friedEgg.def.spawn = { x: PLATE.x, y: 1.2, z: PLATE.z };   // if it ever falls off the table, it comes back by the plate
+  sfx.whoosh(); sfx.boing();
+  giant.react('ooh');
+  emit('egg:flipped', { stage, by: c });
+  setTimeout(() => handlePad.release(), 700);
+  setTimeout(() => { if (!egg.alive) egg.spawn(true); }, 3000);   // another egg waits in the nest
+}
+
+// ---------------------------------------------------------------- the bell (serving is handled by the recipe)
 let bellWob = 0, bellCD = 0;
-const serveFly = { on: false, t: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), stage: '' };
 const plates: THREE.Mesh[] = [];
 const plateGeo = vox(16, 1, 16, 0.1, (x, y, z) => { const r = Math.hypot(x - 7.5, z - 7.5); return r < 8 ? (r > 6.2 ? 0xe9f0f4 : r > 5.6 ? 0x5f8fc0 : 0xfafcfd) : null; }, [8, 0, 8]);
 export let served = 0;
@@ -294,34 +338,12 @@ function ringBell() {
   if (bellCD > 0) return;
   bellCD = 1.2; bellWob = 1;
   sfx.ding();
-  if (serveFly.on) return;
-  if (!fry.on) { giant.react('hmph'); emit('table:thump'); return; }
-  giant.react('open'); giant.lock = 1.2;
-  serveFly.on = true; serveFly.t = 0; serveFly.stage = fryStage();
-  serveFly.from.copy(fry.group.position); mouthWorld(serveFly.to);
-  fry.on = false;
-  sfx.whoosh();
+  emit('bell:rung');
 }
-function updateServe(dt: number) {
-  if (!serveFly.on) return;
-  serveFly.t += dt;
-  const k = Math.min(1, serveFly.t / 0.9);
-  fry.group.position.lerpVectors(serveFly.from, serveFly.to, ease(k));
-  fry.group.position.y += Math.sin(k * Math.PI) * 3;
-  fry.group.rotation.x = k * 6; fry.group.scale.setScalar(1 - k * 0.6);
-  if (k < 1) return;
-  serveFly.on = false; fry.group.visible = false;
-  giant.chomp = 1.1; sfx.chomp();
-  const st = serveFly.stage;
-  setTimeout(() => {
-    giant.react(({ raw: 'yuck', perfect: 'yum', brown: 'meh', burnt: 'cough' } as Record<string, string>)[st]); giant.lock = 2.5;
-    if (st === 'perfect') { emit('confetti'); sfx.fanfare(); }
-    const m = mesh(plateGeo); m.position.set(-12.6, 0.02 + plates.length * 0.12, -3.2); scene.add(m); plates.push(m);
-    served++;
-    for (const c of cooks) c.celebrate = 1.6;
-    emit('meal:served', st);
-    setTimeout(() => { if (!egg.alive) egg.spawn(true); }, 2200);
-  }, 1150);
+/** a stack of clean plates grows by the giant's hand, one per meal */
+export function stackPlate() {
+  const m = mesh(plateGeo); m.position.set(-12.6, 0.02 + plates.length * 0.12, 3.2); scene.add(m); plates.push(m);
+  served++;
 }
 
 // ---------------------------------------------------------------- hint arrows (wordless nudges)
@@ -329,6 +351,8 @@ const arrowGeo = vox(5, 1, 5, 0.12, (x, y, z) => (z === 2 && x < 4) || (Math.abs
 const arrows: THREE.Mesh[] = [];
 function makeArrow() { const m = new THREE.Mesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 0 })); m.rotation.z = -Math.PI / 2; scene.add(m); return m; }
 let bowlWait = 0, timeAcc = 0;
+export let bellHint = false;
+export const setBellHint = (v: boolean) => { bellHint = v; };
 function updateHints(dt: number) {
   timeAcc += dt;
   const resting = egg.alive && inBowl(egg.body.translation()) && !egg.grabbers.size && SP.state === 'rest';
@@ -341,15 +365,36 @@ function updateHints(dt: number) {
     m.position.set(x, y + 1.6 + Math.abs(Math.sin(timeAcc * 5)) * 0.5, z);
   };
   show(arrows[0], bowlWait > 2.5, tip.x, tip.y, 0);
-  show(arrows[1], fry.on && fryStage() === 'perfect' && fry.t > DONE.raw + 2, BELL.x, BELL.h, BELL.z);
+  show(arrows[1], fry.on && fryStage() === 'perfect' && fry.t > DONE.raw + 2, handlePad.x, handlePad.top, handlePad.z);
+  show(arrows[2], bellHint, BELL.x, BELL.h, BELL.z);
   bellCD -= dt; bellWob = Math.max(0, bellWob - dt * 1.5);
-  const nudge = fry.on && fryStage() === 'perfect' ? Math.max(0, Math.sin(timeAcc * 6)) * 0.06 : 0;
+  const nudge = bellHint ? Math.max(0, Math.sin(timeAcc * 6)) * 0.06 : 0;
+  panTilt = Math.max(0, panTilt - dt * 1.6);
+  panG.rotation.x = -Math.sin(Math.min(1, panTilt) * Math.PI) * 0.35;
   bellG.userData.dome.rotation.z = Math.sin(timeAcc * 40) * 0.12 * bellWob + nudge * Math.sin(timeAcc * 20);
   bellG.userData.dome.scale.setScalar(1 + bellWob * 0.08);
 }
 
 // ---------------------------------------------------------------- per step / per frame
-export function stepBreakfast(dt: number) { stepSpoon(dt); }
+let flip: { p: Prop; from: THREE.Vector3; to: THREE.Vector3; t: number; T: number } | null = null;
+const fq = new THREE.Quaternion(), fax = new THREE.Vector3(1, 0, 0);
+function stepFlip(dt: number) {
+  if (!flip) return;
+  const f = flip;
+  if (!f.p.alive) { flip = null; return; }
+  f.t += dt;
+  const u = Math.min(1, f.t / f.T);
+  const h = 3.2;                                                    // height of the arc above the higher end
+  const y = f.from.y + (f.to.y - f.from.y) * u + 4 * h * u * (1 - u);
+  f.p.body.setNextKinematicTranslation({ x: f.from.x + (f.to.x - f.from.x) * u, y, z: f.from.z + (f.to.z - f.from.z) * u });
+  f.p.body.setNextKinematicRotation(fq.setFromAxisAngle(fax, u * Math.PI * 2));   // one full flip
+  if (u >= 1) {
+    f.p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    f.p.body.setLinvel({ x: 0, y: -1, z: 0 }, true); f.p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    flip = null;
+  }
+}
+export function stepBreakfast(dt: number) { stepSpoon(dt); stepFlip(dt); }
 /** after the physics step, before props update their impact memory */
 export function postStepBreakfast() {
   if (egg.alive && egg.safe <= 0) {
@@ -361,7 +406,7 @@ export function postStepBreakfast() {
 }
 export function frameBreakfast(dt: number) {
   spoonG.rotation.z = SP.ang;
-  updateFry(dt); updateServe(dt); updateHints(dt);
+  updateFry(dt); updateHints(dt);
   for (let i = splats.length - 1; i >= 0; i--) {
     const s = splats[i]; s.t += dt;
     s.m.scale.setScalar(Math.min(1, 0.2 + s.t * 6));
@@ -369,14 +414,14 @@ export function frameBreakfast(dt: number) {
     if (s.t > 13) { scene.remove(s.m); (s.m.material as THREE.Material).dispose(); splats.splice(i, 1); }
   }
   // the giant watches the egg, the flying breakfast, or the bell when it's ready
-  if (serveFly.on) giant.lookAt = fry.group.position;
-  else if (fry.on && fryStage() === 'perfect' && Math.floor(timeAcc / 1.5) % 2) giant.lookAt = bellG.position;
+  if (bellHint && Math.floor(timeAcc / 1.5) % 2) giant.lookAt = bellG.position;
+  else if (fry.on && fryStage() === 'perfect' && Math.floor(timeAcc / 1.5) % 2) giant.lookAt = panG.position;
   else if (egg.alive) giant.lookAt = egg.object.position;
   else if (fry.on) giant.lookAt = fry.group.position;
   else giant.lookAt = null;
 }
 export function focusPoints(out: THREE.Vector3[]) {
-  if (fry.on || serveFly.on) out.push(new THREE.Vector3(PAN.x, 0, PAN.z), new THREE.Vector3(BELL.x, 0, BELL.z));
+  if (fry.on) out.push(new THREE.Vector3(PAN.x, 0, PAN.z), new THREE.Vector3(handlePad.x, 0, handlePad.z));
   if (egg.alive && egg.noGrab > 0) { const t = egg.body.translation(); out.push(new THREE.Vector3(t.x, 0, t.z), new THREE.Vector3(PAN.x, 0, PAN.z)); }
 }
-export const debugBreakfast = { SP, fry, get serveFly() { return serveFly; }, plates, fireSpoon, ringBell, get BOWL() { return BOWL; } };
+export const debugBreakfast = { SP, PAN, fry, plates, fireSpoon, ringBell, tipPan: () => tipPan(cooks[0]), fryStage, get friedEgg() { return friedEgg; }, get BOWL() { return BOWL; } };

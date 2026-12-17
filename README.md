@@ -2,9 +2,10 @@
 
 Tiny cooks. Enormous problems. A 3D voxel physics co-op game for two people sharing one tablet.
 You each drag your own little cook around a giant's breakfast table, team up to carry ingredients
-far too big for one of you, fling an egg into the pan with a giant spoon, and ring the bell to serve.
+far too big for one of you, and cook the giant a proper breakfast: slice the bread, toast it, butter it,
+fling an egg into the pan with a giant spoon, flip it onto the plate and ring the bell to serve.
 
-Current version: **0.1, Tiny Kitchen Prototype** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+Current version: **0.2, Cooking Fundamentals** (see [DEVELOPMENT.md](DEVELOPMENT.md)).
 
 ## Install
 
@@ -33,8 +34,24 @@ Hold the tablet flat, landscape, one player on each long side. **Red** sits on t
 - **Grab**: drag onto an ingredient and let your finger rest on it. Your cook grabs it. Lift your finger to let go.
 - **Carry together**: heavy things (the egg, the bread) need both cooks holding on. Walk together, they follow.
 - **Hop up**: drag onto something low (the spoon handle, the bell, a bowl rim) and your cook hops onto it.
-- **Breakfast**: carry the egg into the spoon, one cook hops on the far end of the handle, the egg flies into the pan.
-  When it looks cooked, hop on the bell to serve the giant.
+- **Machines**: every machine is worked by hopping on its lever. Drag onto the lever top and your cook hops on.
+
+### The Giant Breakfast
+
+The recipe strip on the left shows the six steps; each one ticks when it happens.
+
+1. **Crack an egg**: two cooks carry the egg into the bowl of the big spoon; one hops on the far end of the spoon
+   handle and the egg flies into the pan.
+2. **Slice bread**: push the loaf along the bread board until its end sticks out under the knife, then hop on the
+   knife lever. Keep clear of the blade.
+3. **Toast it**: carry the slice to the toaster and let go anywhere near it; it slides in. Hop on the toaster lever.
+   It pops out after a few seconds. Toast it again for darker toast.
+4. **Butter it**: one cook carries the butter from its dish and drags it back and forth across the toast. The cook
+   climbs onto the toast if needed. Warm toast melts butter that is left on it.
+5. **Plate it**: when the egg looks done, hop on the pan-handle pad and the egg flips onto the plate. Carry the toast
+   to the plate too.
+6. **Serve**: hop on the bell. The giant eats, tells you what he thought, and a summary card appears. Press
+   "Cook another breakfast" to go again. There is no timer and no failing: any breakfast gets a reaction.
 - Fall off the table? The giant's hand puts you back. Lost or broken ingredients come back on their own.
 
 ### Desktop controls (for testing)
@@ -80,7 +97,9 @@ src/
   physics/world.ts   Rapier world, collision groups, ray-cast and launch helpers
   characters/        cook model (voxels) and cook controller (walk, hop, tumble, grab state)
   interact/          props (any physics object that can be grabbed or broken) and grabbing forces
-  world/             the kitchen table and ingredients, the giant, and the breakfast recipe (spoon, pan, bell)
+  world/             the kitchen table and ingredients, the giant, the spoon, pan and bell
+  stations/          levers/pads, chopping board and knife, bread slices and butter, toaster, plate
+  recipes/           recipe steps, order card, serving and the end-of-meal summary, SVG icons
   input/touch.ts     multi-touch / mouse: one finger drives one cook
   fx/                voxel debris and particles, both capped
   audio/sfx.ts       all sounds synthesised with WebAudio (no audio files)

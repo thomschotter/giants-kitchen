@@ -10,6 +10,8 @@ export const VIEW = { x0: -18.8, x1: CFG.table.x1 + 0.8, z0: CFG.table.z0 - 0.8,
 const tanH = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 const cur = { x: 0, z: 0, d: 40 };
 let zoomScale = 1; // accessibility setting: >1 shows more of the table
+let fingersDown = () => false;
+export const setFingersDown = (f: () => boolean) => { fingersDown = f; };
 export const setZoomScale = (k: number) => { zoomScale = k; };
 
 function place(x: number, z: number, d: number) {
@@ -42,7 +44,8 @@ export function frameCamera(points: THREE.Vector3[], dt: number, snap = false) {
   const vw = 2 * d * tanH() * camera.aspect / 1.04, vh = 2 * d * tanH() / 1.04;
   const clampC = (c: number, half: number, a: number, b: number) => (b - a <= half * 2 ? (a + b) / 2 : Math.max(a + half, Math.min(b - half, c)));
   cx = clampC(cx, vw / 2, VIEW.x0, VIEW.x1); cz = clampC(cz, vh / 2, VIEW.z0, VIEW.z1);
-  const k = snap ? 1 : damp(CFG.camSmooth, dt);
+  // while fingers are down the camera drifts much more slowly, so what is under a finger stays under it
+  const k = snap ? 1 : damp(CFG.camSmooth * (fingersDown() ? 0.2 : 1), dt);
   cur.x += (cx - cur.x) * k; cur.z += (cz - cur.z) * k; cur.d += (d - cur.d) * k;
   place(cur.x, cur.z, cur.d);
 }

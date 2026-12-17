@@ -3,7 +3,7 @@ import { ALL, GR } from '../physics/world';
 import { CFG } from '../config';
 import { sfx } from '../audio/sfx';
 import { emit } from '../core/events';
-import { cooks, Cook } from '../characters/cook';
+import { cooks, Cook, hopMagnet } from '../characters/cook';
 import { props, Prop } from './props';
 
 // Grabbing: a cook's hands pull a point on an object toward them with a limited-strength spring.
@@ -36,12 +36,14 @@ export function tryGrab(c: Cook, dt: number) {
   const sp = c.target.distanceTo(c.lastAim) / dt; c.lastAim.copy(c.target);
   c.aimSpeed += (Math.min(sp, 30) - c.aimSpeed) * Math.min(1, dt * 12);
   if (c.grab || !c.ctrl || c.tumble > 0 || !c.grounded || c.hopCD > 0 || c.rescuing) { c.aimT = 0; return; }
+  // a finger on a lever or pad means "hop on it": never pick up the strawberry lying next to it instead
+  if (hopMagnet(c.target.x, c.target.z, c.groundY)) { c.aimT = 0; return; }
   const p = targetedProp(c);
   if (p !== c.aimProp) { c.aimProp = p; c.aimT = 0; }
   if (!p) return;
   c.aimT += dt;
   // grab once the finger has settled on the object (slow, or resting there a moment)
-  if (c.aimT < 0.2 || !(c.aimSpeed < CFG.grabAimSpeed || c.aimT > CFG.grabDwell)) return;
+  if (c.aimT < 0.2 || !(c.aimSpeed < CFG.grabAimSpeed || (c.aimT > CFG.grabDwell && c.aimSpeed < CFG.grabAimSpeed * 1.3))) return;
   const v = p.body.linvel();
   if (Math.hypot(v.x, v.y, v.z) > 5) return;
   let touching = false;
@@ -81,6 +83,12 @@ export function grabForces(dt: number) {
       worldPoint(p, g.local, aw);
       let dx = aw.x - ct.x, dz = aw.z - ct.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
       hand.set(ct.x + dx * g.reach, ct.y + 0.73 * CFG.cookScale, ct.z + dz * g.reach);
+      // butter rides up over a slice of toast so dragging it across spreads it instead of shoving the toast away
+      if (p.def.name === 'butter') for (const s of props) {
+        if (!s.alive || !s.def.data?.slice || s.grabbers.size) continue;
+        const st = s.body.translation();
+        if (Math.hypot(st.x - hand.x, st.z - hand.z) < 3.4) hand.y = Math.max(hand.y, st.y + 0.95);
+      }
       const rx = aw.x - ep.x, ry = aw.y - ep.y, rz = aw.z - ep.z;
       const vax = ev.x + (ew.y * rz - ew.z * ry) - cvl.x, vay = ev.y + (ew.z * rx - ew.x * rz), vaz = ev.z + (ew.x * ry - ew.y * rx) - cvl.z;
       // spring sized to the object, capped by the cook's strength

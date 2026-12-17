@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { RAPIER } from '../physics/world';
+import { addProp, props, Prop } from '../interact/props';
+import { mesh } from '../render/renderer';
+import { puff } from '../fx/particles';
+import { sfx } from '../audio/sfx';
+import { emit } from '../core/events';
+import { breadGeo, breadFace } from './chopping';
+
+// Slices of bread: carried by one cook (or tossed between two), toasted, buttered, put on the plate.
+// Butter is spread by dragging the butter across the slice: every bit of the face it passes over turns buttery.
+
+export const TOAST = ['bread', 'golden', 'dark', 'burnt'] as const;
+const TINT = [new THREE.Color(1, 1, 1), new THREE.Color(1.0, 0.78, 0.5), new THREE.Color(0.78, 0.52, 0.3), new THREE.Color(0.34, 0.25, 0.2)];
+const G = 10;                                   // butter grid per face (G x G)
+export interface SliceData { slice: true; toast: number; warm: number; butter: [Uint8Array, Uint8Array]; mask: Uint8Array; cells: number; tex: [THREE.DataTexture, THREE.DataTexture]; fresh?: boolean; edgeT?: number; mat: THREE.MeshStandardMaterial; th: number; }
+export const slices: Prop[] = [];
+
+export function makeSlice(n: number, x: number, y: number, z: number) {
+  const th = n * 0.2;
+  const o = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const m = mesh(breadGeo(n, true, true), mat); m.position.y = -1.5; o.add(m);
+  // butter layers on both big faces (whichever ends up on top gets buttered)
+  const mask = new Uint8Array(G * G); let cells = 0;
+  for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+    const ly = -1.5 + (i + 0.5) * 3 / G, lz = -1.6 + (j + 0.5) * 3.2 / G;
+    if (breadFace(ly, lz) && breadFace(ly + 0.2, lz)) { mask[i * G + j] = 1; cells++; }
+  }
+  const butter: [Uint8Array, Uint8Array] = [new Uint8Array(G * G), new Uint8Array(G * G)];
+  const tex: THREE.DataTexture[] = [];
+  for (const side of [1, -1]) {
+    const t = new THREE.DataTexture(new Uint8Array(G * G * 4), G, G); t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    tex.push(t);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    plane.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    plane.position.x = side * (th / 2 + 0.02);
+    o.add(plane);
+  }
+  const data: SliceData = { slice: true, toast: 0, warm: 0, butter, mask, cells, tex: tex as any, mat, th };
+  const p = addProp({
+    name: 'bread slice', kind: 'ingredient', object: o, mass: 3, material: 'soft',
+    shapes: [RAPIER.ColliderDesc.cuboid(th / 2, 1.45, 1.6)],
+    spawn: { x, y, z, rot: { x: 0, y: 0, z: Math.sin(-0.18), w: Math.cos(-0.18) } }, friction: 0.9, restitution: 0.05, angularDamping: 0.8, data,
+  });
+  // topples over onto the board, away from the knife
+  p.body.setAngvel({ x: 0, y: 0, z: -4.5 }, true);
+  p.body.setLinvel({ x: 0.4, y: 1.0, z: 0 }, true);   // a gentle push, so it stays on the board
+  slices.push(p);
+  return p;
+}
+
+export function setToast(p: Prop, stage: number) {
+  const d = p.def.data as SliceData;
+  d.toast = Math.min(3, stage);
+  d.mat.color.copy(TINT[d.toast]);
+  p.def.name = d.toast === 0 ? 'bread slice' : 'toast';
+}
+
+/** which face points up (1 = local +x, -1 = local -x), or 0 if the slice is standing on its edge */
+const q = new THREE.Quaternion(), ax = new THREE.Vector3();
+function upFace(p: Prop) {
+  const r = p.body.rotation(); q.set(r.x, r.y, r.z, r.w);
+  ax.set(1, 0, 0).applyQuaternion(q);
+  return ax.y > 0.7 ? 1 : ax.y < -0.7 ? -1 : 0;
+}
+export function coverage(p: Prop) {
+  const d = p.def.data as SliceData;
+  let a = 0, b = 0;
+  for (let i = 0; i < G * G; i++) if (d.mask[i]) { a += d.butter[0][i] ? 1 : 0; b += d.butter[1][i] ? 1 : 0; }   // share of the face with any butter, 0..1
+  return Math.max(a, b) / d.cells;
+}
+
+// ---------------------------------------------------------------- spreading
+let butterProp: Prop | null = null;
+const BUTTER_FULL = 70;
+let butterLeft = BUTTER_FULL;
+export const spread = { get butterLeft() { return butterLeft; } };
+const inv = new THREE.Quaternion(), lp = new THREE.Vector3();
+export function stepSpreading(dt: number) {
+  butterProp ??= props.find(p => p.def.name === 'butter') ?? null;
+  for (const s of slices) {
+    if (!s.alive) continue;
+    const d = s.def.data as SliceData;
+    d.warm = Math.max(0, d.warm - dt);
+    flop(s, d, dt);
+  }
+  const b = butterProp;
+  if (!b?.alive) return;
+  const bt = b.body.translation();
+  for (const s of slices) {
+    if (!s.alive) continue;
+    const d = s.def.data as SliceData;
+    const side = upFace(s);
+    if (!side) continue;
+    // butter must be held against the slice by a cook, or be melting on warm toast
+    const held = b.grabbers.size > 0;
+    if (!held && d.warm <= 0) continue;
+    const st = s.body.translation(), r = s.body.rotation();
+    inv.set(-r.x, -r.y, -r.z, r.w);
+    lp.set(bt.x - st.x, bt.y - st.y, bt.z - st.z).applyQuaternion(inv);
+    const above = lp.x * side;
+    if (above < d.th / 2 - 0.25 || above > d.th / 2 + 1.3 || Math.abs(lp.y) > 1.9 || Math.abs(lp.z) > 2.0) continue;
+    // the edge of the butter counts too: clamp to the nearest cell of the face
+    const ci = Math.max(0, Math.min(G - 1, Math.floor((lp.y + 1.5) / 3 * G))), cj = Math.max(0, Math.min(G - 1, Math.floor((lp.z + 1.6) / 3.2 * G)));
+    const grid = d.butter[side > 0 ? 0 : 1];
+    const rad = held ? 1 : 0;
+    let added = 0;
+    for (let i = ci - rad; i <= ci + rad; i++) for (let j = cj - rad; j <= cj + rad; j++) {
+      if (i < 0 || j < 0 || i >= G || j >= G) continue;
+      const k = i * G + j;
+      if (!d.mask[k] || grid[k] >= 2) continue;
+      if (!held && Math.random() > dt * 3) continue;           // slow melt when just sitting on warm toast
+      grid[k]++; added++;
+    }
+    if (added) {
+      paint(d, side > 0 ? 0 : 1);
+      butterLeft -= added * 0.5;
+      if (Math.random() < 0.3) sfx.squish();
+      puff(bt.x, st.y + 0.6, bt.z, { n: 1, color: 0xfff3a6, size: 0.1, spread: 0.3, up: 0.4, life: 0.4 });
+      const cov = coverage(s);
+      emit('butter:spread', { slice: s, coverage: cov });
+      b.object.scale.setScalar(Math.max(0.4, Math.cbrt(Math.max(0, butterLeft) / BUTTER_FULL)));
+      if (butterLeft <= 0) {
+        // used up: a fresh pat appears on the butter dish
+        b.remove(); butterLeft = BUTTER_FULL;
+        setTimeout(() => { b.object.scale.setScalar(1); b.spawn(true); }, 2500);
+        return;
+      }
+    }
+  }
+}
+/** a slice left resting on its edge or propped against something tips over flat, so it can be buttered and plated */
+const up = new THREE.Vector3(0, 1, 0), tq = new THREE.Vector3();
+function flop(s: Prop, d: SliceData, dt: number) {
+  if (s.grabbers.size || !s.body.isDynamic()) { d.edgeT = 0; s.body.setLinearDamping(0); return; }
+  const v = s.body.linvel(), w = s.body.angvel();
+  const r = s.body.rotation(); q.set(r.x, r.y, r.z, r.w);
+  ax.set(1, 0, 0).applyQuaternion(q);
+  // a slice lying flat stays put (like bread sticking to the table) so a cook scrubbing butter over it doesn't shove it away
+  s.body.setLinearDamping(Math.abs(ax.y) > 0.8 && Math.abs(v.y) < 0.5 ? 8 : 0);
+  if (Math.abs(ax.y) > 0.8 || Math.hypot(v.x, v.y, v.z) > 0.4 || Math.hypot(w.x, w.y, w.z) > 0.6) { d.edgeT = 0; return; }
+  d.edgeT = (d.edgeT ?? 0) + dt;
+  if (d.edgeT < 0.5) return;
+  d.edgeT = 0;
+  // turn the nearer big face up: rotate the face normal toward +y (or -y)
+  tq.crossVectors(ax, up).multiplyScalar(ax.y >= 0 ? 1 : -1);
+  if (tq.lengthSq() < 1e-4) tq.set(0, 0, 1);
+  tq.normalize().multiplyScalar(4);
+  s.body.setLinvel({ x: v.x, y: 2.2, z: v.z }, true);
+  s.body.setAngvel({ x: tq.x, y: tq.y, z: tq.z }, true);
+}
+function paint(d: SliceData, f: 0 | 1) {
+  const img = d.tex[f].image.data as Uint8Array, g = d.butter[f];
+  for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+    const k = i * G + j, a = d.mask[k] ? g[k] : 0;
+    // texture rows run bottom to top; columns along the slice's z (mirrored on the -x face)
+    const col = f === 0 ? (G - 1 - j) : j;
+    const o = (i * G + col) * 4;
+    img[o] = 255; img[o + 1] = a > 1 ? 222 : 236; img[o + 2] = a > 1 ? 110 : 150; img[o + 3] = a ? (a > 1 ? 235 : 160) : 0;
+  }
+  d.tex[f].needsUpdate = true;
+}
+/** forget slices that were eaten */
+export function dropSlice(p: Prop) { const i = slices.indexOf(p); if (i >= 0) slices.splice(i, 1); }

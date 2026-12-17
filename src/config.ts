@@ -17,7 +17,7 @@ export const CFG = {
   strength: 90,          // newtons of lift one cook has (an 8 kg egg weighs 144 N: it takes two)
   sideStrength: 0.55,    // sideways pull as a fraction of strength
   springK: 70, springC: 9,
-  leash: 0.32, leashHard: 0.8, grabReach: 0.4, grabAimSpeed: 1.2, grabDwell: 0.6,
+  leash: 0.32, leashHard: 0.8, grabReach: 0.4, grabAimSpeed: 0.8, grabDwell: 0.6,
   slip: 1.4,
 
   // the world
@@ -27,7 +27,7 @@ export const CFG = {
   // camera
   camMinWidth: 15,       // never zoom closer than this many units across
   camMargin: 4.5,
-  camTilt: 0.3,
+  camTilt: 0.42,       // a bit more tilt than the prototype (Tom's choice, 0.2)
   camFov: 32,
   camSmooth: 2.2,
 

@@ -1,0 +1,22 @@
+// Red carries a toast from the middle of the table to the plate and lets go beside it.
+import { open } from './lib.mjs';
+import { fingers } from './fingers.mjs';
+const t = await open({ w: 900, h: 620 });
+const F = fingers(t);
+await t.wait(5000);
+await t.page.evaluate(() => { const s = __gk.makeSlice(4, 0.5, 2.0, -2.0); __gk.setToast(s, 1); s.body.setAngvel({ x: 0, y: 0, z: 0 }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); const q = Math.SQRT1_2; s.body.setRotation({ x: 0, y: 0, z: q, w: q }, true); });
+await t.page.evaluate(() => { window.__rel = []; __gk.on('cook:release', ({ prop }) => { const p = prop.body.translation(); window.__rel.push([prop.def.name, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), prop.grabbers.size, prop.alive]); }); });
+await t.wait(2000);
+const toast = (await t.page.evaluate(() => __gk.stations())).slices.at(-1);
+await F.path(0, [[toast.x + 1.6, toast.z + 1.8], [toast.x + 0.6, toast.z + 0.2]], 3000);
+await F.arrive(0, 2.2, 8000); await t.wait(1500);
+console.log('red holds', await t.page.evaluate(() => __gk.cooks[0].grab?.prop.def.name));
+const pl = await t.page.evaluate(() => { const p = __gk.props.find(p => p.def.name === 'plate').body.translation(); return [p.x, p.z]; });
+await F.path(0, [[-4.4, -2.0], [-4.4, -5.6], [pl[0] + 2.6, pl[1] + 0.3]], 6000);
+console.log('arrived', await F.arrive(0, 1.2, 12000)); await t.wait(1000);
+await F.liftAll(); await t.wait(2500);
+const s = await t.page.evaluate(() => __gk.stations());
+console.log('releases', JSON.stringify(await t.page.evaluate(() => window.__rel)));
+console.log('plate', s.plate.items, 'toast', JSON.stringify(s.slices.at(-1)), 'errors', t.errors().length);
+await t.page.screenshot({ path: '/tmp/plate.png' });
+await t.browser.close();

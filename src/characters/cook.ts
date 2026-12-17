@@ -24,7 +24,7 @@ export class Cook {
   // state
   grab: Grip | null = null; grounded = false; groundY = 0; tumble = 0; flung = false; spin = 0;
   hop: { tx: number; tz: number; top: number } | null = null; hopCD = 0; airT = 0; minVy = 0;
-  stretch = 0; anchor = new THREE.Vector3(); rescuing = false; stuckT = 0; celebrate = 0;
+  stretch = 0; hangT = 0; anchor = new THREE.Vector3(); rescuing = false; stuckT = 0; celebrate = 0;
   // animation
   yaw = 0; walk = 0; liftAnim = 0; squash = 0; strainT = 0; blinkT = 2; mouthT = 0;
   prev: { p: THREE.Vector3 } | null = null;
@@ -105,6 +105,8 @@ export class Cook {
       const hp = propOf(h.col); if (hp && hp.def.grabbable !== false) continue;
       if (h.y - feet >= CFG.hopMin && h.y - feet <= CFG.hopMax && h.y > top) { top = h.y; tx = this.target.x + ox; tz = this.target.z + oz; hit = h.col; }
     }
+    // magnets: a finger near a lever or pad means "hop on it", even if it slipped a little off
+    if (top < -50 || !snapsHit(hit)) { const m = hopMagnet(this.target.x, this.target.z, feet); if (m) { tx = m.x; tz = m.z; top = m.top; hit = null; } }
     if (top < -50) return false;
     const snapped = hopSnap?.(hit, tx, tz);
     if (snapped) { tx = snapped.x; tz = snapped.z; const h = castDown(tx, tz, 12, grp(ALL, GR.STATIC | GR.PROP | GR.HANDLE), this.body); if (h) top = h.y; }
@@ -128,6 +130,9 @@ export class Cook {
     if (this.rescuing) return;
     const p = this.pos, v = this.body.linvel();
     this.groundCheck();
+    // perched on an edge where the ground rays miss (a corner, a rim): after a moment, count it as standing
+    if (!this.grounded && Math.hypot(v.x, v.y, v.z) < 0.35) { this.hangT += dt; if (this.hangT > 0.45) { this.grounded = true; this.groundY = p.y - CH; } }
+    else this.hangT = 0;
     this.hopCD = Math.max(0, this.hopCD - dt);
     if (!this.grounded || this.hopCD > 0.1) { this.airT += dt; this.minVy = Math.min(this.minVy, v.y); }
     else { if (this.airT > 0.12) this.land(-this.minVy); this.airT = 0; this.minVy = 0; }
@@ -164,9 +169,11 @@ export class Cook {
     }
     // stuck against something low while trying to go somewhere: hop it automatically
     const sp = Math.hypot(v.x, v.z);
-    if (this.ctrl && !this.grab && dist > 1.2 && sp < 0.4 && this.grounded) {
+    // (a cook carrying something small on their own, like the butter, can still step up onto a slice of toast)
+    const light = !this.grab || (this.grab.prop.grabbers.size === 1 && this.grab.prop.mass <= 2.5);
+    if (this.ctrl && light && dist > (this.grab ? 0.7 : 1.2) && sp < 0.4 && this.grounded) {
       this.stuckT += dt;
-      if (this.stuckT > 0.9) {
+      if (this.stuckT > (this.grab ? 0.5 : 0.9)) {
         this.stuckT = 0;
         const fx = p.x + dx / (Math.hypot(dx, dz) || 1) * 0.9, fz = p.z + dz / (Math.hypot(dx, dz) || 1) * 0.9;
         const h = castDown(fx, fz, 12, grp(ALL, GR.STATIC | GR.PROP | GR.HANDLE), this.body);
@@ -246,6 +253,14 @@ export class Cook {
 }
 
 /** world can register a function to centre hops on narrow things (spoon handle, bell) */
-let hopSnap: ((col: RAPIER.Collider | null, x: number, z: number) => { x: number; z: number } | null) | null = null;
-export const setHopSnap = (f: typeof hopSnap) => { hopSnap = f; };
+type Snap = (col: RAPIER.Collider | null, x: number, z: number) => { x: number; z: number } | null;
+const snaps: Snap[] = [];
+type Magnet = (x: number, z: number, feet: number) => { x: number; z: number; top: number } | null;
+const magnets: Magnet[] = [];
+export const addHopMagnet = (f: Magnet) => { magnets.push(f); };
+export const hopMagnet = (x: number, z: number, feet: number) => { for (const f of magnets) { const r = f(x, z, feet); if (r) return r; } return null; };
+const snapsHit = (col: RAPIER.Collider | null) => !!col && snaps.some(f => f(col, 0, 0));
+/** stations register where a hop onto them should land (the middle of a handle, the top of a lever) */
+export const setHopSnap = (f: Snap) => { snaps.push(f); };
+const hopSnap = (col: RAPIER.Collider | null, x: number, z: number) => { for (const f of snaps) { const r = f(col, x, z); if (r) return r; } return null; };
 export const cooks: Cook[] = [];
