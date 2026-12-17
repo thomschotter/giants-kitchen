@@ -12,7 +12,7 @@ import { sfx } from '../audio/sfx';
 // One cook stands on the brass pad and holds it down; while it is held, the lift platform beside the spice shelf
 // rises. The other cook (or anything put on the platform) rides up to the shelf, where the garnish lives.
 // Step off the pad and the lift sinks back down, gently. Garnish on the plate makes the giant very happy.
-export const SHELF = { x: -6.6, z: -7.8, hx: 1.25, hz: 1.0, top: 3.2 };
+export const SHELF = { x: -6.6, z: -7.8, hx: 1.25, hz: 1.3, top: 3.2 };
 export const LIFT = { x: -4.45, z: -7.8, h: 0.85, low: 0.15, high: SHELF.top, speed: 1.3 };
 export const LIFT_PAD = { x: -2.6, z: -5.4 };
 export const lift = { y: LIFT.low, held: false, rides: 0, heldBy: null as number | null };
@@ -29,6 +29,16 @@ export function buildLift() {
   }, [nx / 2, 0, nz / 2]));
   shelf.position.set(SHELF.x, 0, SHELF.z); scene.add(shelf);
   fixedBox(SHELF.hx, SHELF.top / 2, SHELF.hz, SHELF.x, SHELF.top / 2, SHELF.z, 0.9);
+  // a low lip on three sides (open toward the lift) keeps the round garnish from rolling off when a cook bumps it
+  const lipH = 0.3, lb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const lips: [number, number, number, number][] = [[0.06, SHELF.hz, SHELF.x - SHELF.hx + 0.06, SHELF.z],
+    [SHELF.hx, 0.06, SHELF.x, SHELF.z - SHELF.hz + 0.06], [SHELF.hx, 0.06, SHELF.x, SHELF.z + SHELF.hz - 0.06]];
+  for (const [hx, hz, x, z] of lips) {
+    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, lipH / 2, hz).setTranslation(x, SHELF.top + lipH / 2, z).setFriction(0.6).setCollisionGroups(grp(GR.STATIC, ALL & ~GR.COOK)), lb);
+    const lx = Math.max(1, Math.round(hx * 2 / s)), lz = Math.max(1, Math.round(hz * 2 / s));
+    const lm = mesh(vox(lx, 3, lz, s, (a, b, c) => shade(0x7a4a26, a, b, c, 0.05, 2, 2), [lx / 2, 0, lz / 2]));
+    lm.position.set(x, SHELF.top, z); scene.add(lm);
+  }
   // two brass rails and a grill platform
   for (const dz of [-LIFT.h - 0.12, LIFT.h + 0.12]) {
     const n = Math.round((SHELF.top + 0.9) / 0.1);
@@ -45,7 +55,7 @@ export function buildLift() {
   pad = makePad({ x: LIFT_PAD.x, z: LIFT_PAD.z, hx: 0.55, hz: 0.5, top: 1.3, down: 0.75, color: 0xb8892e, knob: 0xe0b552, onPress: (c) => press(c) });
   padPost(pad, 0x7a5a24);
   // garnish on the shelf
-  garnish.push(makeParsley(SHELF.x - 0.4, SHELF.z + 0.1), makeCherryTomato(SHELF.x + 0.6, SHELF.z - 0.3));
+  garnish.push(makeParsley(SHELF.x - 0.5, SHELF.z + 0.55), makeCherryTomato(SHELF.x - 0.5, SHELF.z - 0.7));
 }
 
 function press(c: Cook) {
@@ -87,10 +97,10 @@ function makeParsley(x: number, z: number) {
     if (r > 6.2 || (xx * 5 + y * 3 + zz * 7) % 9 === 0) return null;
     return shade(r > 4.5 ? 0x3f8f3a : 0x4fa645, xx, y, zz, 0.08, 2, 2);
   }, [n / 2, 0, n / 2]);
-  const o = new THREE.Group(); const m = mesh(geo, MAT.matte); m.position.y = -0.5; o.add(m);
+  const o = new THREE.Group(); const m = mesh(geo, MAT.matte); m.position.y = -0.45; o.add(m);
   return addProp({
     name: 'parsley', kind: 'ingredient', object: o, mass: 0.8, material: 'soft',
-    shapes: [RAPIER.ColliderDesc.ball(0.55)], spawn: { x, y: SHELF.top + 0.6, z }, friction: 0.8, angularDamping: 2, data: { garnish: true },
+    shapes: [RAPIER.ColliderDesc.cylinder(0.45, 0.5)], spawn: { x, y: SHELF.top + 0.5, z }, friction: 1.0, angularDamping: 3, data: { garnish: true },
   });
 }
 function makeCherryTomato(x: number, z: number) {

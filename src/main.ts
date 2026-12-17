@@ -37,6 +37,7 @@ buildPlate(); initPlateAssist(); initMess();
 buildBreakfast();
 buildChopping();
 buildToaster();
+buildLift();
 initRecipe();
 cooks.push(new Cook(0, { body: 0xd8483a, hat: 0xe8604c, mark: 'dot' }, 0xff6a4d, 1.0, { x: 2.2, z: 4.4 }));
 cooks.push(new Cook(1, { body: 0x3d6fd6, hat: 0x5487ea, mark: 'stripe' }, 0x4d9bff, 1.22, { x: 2.2, z: -4.4 }));

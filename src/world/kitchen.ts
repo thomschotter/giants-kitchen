@@ -320,8 +320,8 @@ export function buildKitchen() {
   buildTable();
   decorTowel();
   decorCrumbs();
-  saltShaker(-1.5, -7.2, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
-  saltShaker(0.6, -7.6, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
+  saltShaker(-5.0, -3.4, 0xe9eef2, 0xb9c0c8, 0x6a9fc4);
+  saltShaker(-6.1, -4.1, 0x6f6a66, 0xb9c0c8, 0xc4553a, 'pepper shaker');
   makeSponge(-2.4, 5.2);
   const bowl = mixingBowl(10.8, 5.4);
   butterDish(0.5, 6.9);
@@ -329,7 +329,7 @@ export function buildKitchen() {
   for (let i = 0; i < 4; i++) makeBlueberry(bowl.x + Math.cos(i * 1.7) * 1.2, bowl.z + Math.sin(i * 1.7) * 1.2);
   makeStrawberry(-4.2, 2.8, 0.4);
   makeStrawberry(-12.4, 6.4, 1.9);    // clear of the walk to the pan handle
-  makeTomato(-0.8, -4.0);
+  makeTomato(0.0, -2.3);
   makeRollingPin(12.4, 2.4, 0);       // out of the toaster's landing zone
   makeWoodenSpoon(-4.6, 7.4, 0.2);
   // (the loaf now lives on the chopping station's bread board, see stations/chopping.ts)
