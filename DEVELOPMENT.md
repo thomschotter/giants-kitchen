@@ -2,8 +2,8 @@
 
 ## Current version
 
-**0.3, Cooperative Kitchen** (December 2026). Status: implemented and tested in headless Chrome only; waiting for the
-QA thread's review before 0.4.
+**0.3, Cooperative Kitchen** (December 2026). Status: approved by QA on c2ad41b (after two rounds of fixes) and merged
+into `main`. Tested in headless Chrome only. 0.4 (visual and audio polish, real mobile browsers) is next.
 
 ## Implemented in 0.3
 
@@ -134,7 +134,6 @@ CDP touch events with synthetic timestamps 16 ms apart, because headless Chrome 
 
 ## Priorities
 
-1. QA review of 0.3.
 2. A real-tablet session: flick speed for tossing, hint visibility, the lift.
 3. 0.4: visual and audio polish, testing on real mobile browsers.
 
