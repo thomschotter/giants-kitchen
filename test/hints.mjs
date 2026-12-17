@@ -1,0 +1,23 @@
+// Targeting hints: Red's finger rests on the butter (a ring closes around it, then Red picks it up);
+// Blue's finger goes to the lift pad (an arrow bobs over it).
+import { open } from './lib.mjs';
+import { fingers } from './fingers.mjs';
+const t = await open({ w: 900, h: 620 });
+const F = fingers(t);
+await t.wait(5000);
+const H = () => t.page.evaluate(() => __gk.hints());
+const b = await t.page.evaluate(() => { const p = __gk.props.find(p => p.def.name === 'butter').body.translation(); return [p.x, p.z]; });
+await t.page.evaluate(() => { window.__hl = []; const f = () => { window.__hl.push(__gk.hints().map(h => `${h.mode}:${h.prop}:${h.settle}`).join(' ') + ' B ' + [__gk.cooks[1].ctrl, __gk.cooks[1].target.x.toFixed(1), __gk.cooks[1].target.z.toFixed(1), __gk.cooks[1].groundY.toFixed(1), !!__gk.cooks[1].grab].join(',')); requestAnimationFrame(f); }; f(); });
+await F.path(0, [[b[0] + 1.5, b[1] - 1.5]], 1500);
+await F.path(0, [[b[0], b[1]]], 600);
+await t.wait(1500);
+await F.path(1, [[0, -4.6]], 300);
+await t.wait(1500);
+const log = await t.page.evaluate(() => window.__hl);
+const held = await t.page.evaluate(() => __gk.cooks[0].grab?.prop.def.name ?? null);
+const uniq = log.filter((v, i) => v !== log[i - 1]);
+console.log('hint changes', JSON.stringify(uniq.slice(0, 30)));
+console.log('red holds', held);
+const ok = log.some(s => /^grab:butter:1/.test(s)) && log.some(s => / hop:/.test(s)) && held === 'butter';
+console.log(ok ? 'PASS' : 'FAIL', 'errors', t.errors().slice(0, 3), t.errors().length);
+await t.browser.close();
