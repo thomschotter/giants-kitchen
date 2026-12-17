@@ -79,7 +79,7 @@ export function stepMess(dt: number) {
       if (Math.hypot(p.x - m.x, p.z - m.z) > m.r * 0.9) continue;
       if (m.kind === 'egg') c.yolkT = 5;
       // only a cook on the move skates (one standing still, say waiting to catch a pass, keeps its footing)
-      if (m.kind === 'butter') { const v = c.body.linvel(); if (Math.hypot(v.x, v.z) < 0.8) continue; if (c.slipT <= 0) { messStats.slips++; emit('cook:slip', c); } c.slipT = 0.7; }
+      if (m.kind === 'butter') { const v = c.body.linvel(); if (Math.hypot(v.x, v.z) < 0.8) continue; if (c.slipT <= 0) { messStats.slips++; sfx.squeak(c.pitch); emit('cook:slip', c); } c.slipT = 0.7; }
     }
     // yolky feet leave footprints for a while
     if (c.yolkT > 0) {
@@ -143,6 +143,7 @@ export function stepMess(dt: number) {
     const t = p.body.translation(), sx = t.x + up.x * (d.top + 0.4), sz = t.z + up.z * (d.top + 0.4);
     if (live.some(m => m.kind === 'salt' && Math.hypot(m.x - sx, m.z - sz) < 0.6)) continue;
     addMess('salt', sx, sz, { r: 0.6 + Math.random() * 0.3, color: d.spill });
+    sfx.spill();
     puff(sx, 0.4, sz, { n: 5, color: d.spill, size: 0.1, spread: 0.6, up: 0.8, life: 0.6 });
   }
   sponge ??= props.find(p => p.def.name === 'sponge') ?? null;

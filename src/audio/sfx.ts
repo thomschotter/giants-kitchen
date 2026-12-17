@@ -11,6 +11,8 @@ export function unlockAudio() {
     if (AC.state === 'suspended') AC.resume();
   } catch { AC = null; }
 }
+/** the shared audio context (music and ambience use it too) */
+export const audioCtx = () => AC;
 export function setVolume(v: number) { volume = v; if (master) master.gain.value = v * 0.7; }
 export function suspendAudio() { AC?.suspend().catch(() => {}); }
 
@@ -48,6 +50,7 @@ export function impact(m: Material, k: number) {
   const now = AC.currentTime;
   if (now - lastImpact < 0.03) return; // keep piles of collisions from machine-gunning
   lastImpact = now;
+  soundLog.push({ t: +(performance.now() / 1000).toFixed(2), name: 'impact:' + m });
   k = Math.min(1, Math.max(0.05, k));
   switch (m) {
     case 'wood': tone({ f: 180 + Math.random() * 40, f2: 90, t: 0.12, type: 'triangle', v: 0.22 * k }); noise({ t: 0.05, v: 0.1 * k, f: 1400, q: 2 }); break;
@@ -84,6 +87,10 @@ export const sfx = {
   fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, t: 0.35, type: 'triangle', v: 0.12, delay: i * 0.11 })),
   tap: () => tone({ f: 90, f2: 60, t: 0.07, v: 0.18 }),
   pop: () => tone({ f: 700, f2: 1400, t: 0.08, type: 'triangle', v: 0.12 }),
+  toss: () => noise({ t: 0.22, v: 0.09, f: 700, f2: 2600, q: 1.4 }),
+  squeak: (p: number) => { tone({ f: 1100 * p, f2: 1700 * p, t: 0.09, type: 'triangle', v: 0.07 }); tone({ f: 1500 * p, f2: 900 * p, t: 0.12, type: 'triangle', v: 0.06, delay: 0.1 }); },
+  spill: () => { for (let i = 0; i < 6; i++) tone({ f: 3200 + Math.random() * 2400, t: 0.025, v: 0.025, delay: i * 0.03 + Math.random() * 0.02 }); },
+  whirr: (k = 1) => tone({ f: 70 + k * 30, t: 0.28, type: 'sawtooth', v: 0.018, attack: 0.08 }),
   roll: (k: number) => noise({ t: 0.08, v: 0.03 * k, f: 300, q: 0.7, type: 'lowpass' }),
   giant: (w: string) => {
     if (!AC || !master) return;
@@ -111,8 +118,10 @@ for (const k of Object.keys(sfx) as (keyof typeof sfx)[]) {
   const f = sfx[k] as (...a: any[]) => any;
   (sfx as any)[k] = (...a: any[]) => { soundLog.push({ t: +(performance.now() / 1000).toFixed(2), name: k }); if (soundLog.length > 300) soundLog.shift(); return f(...a); };
 }
+let musicInfo: () => unknown = () => null;
+export const setMusicInfo = (f: () => unknown) => { musicInfo = f; };
 export function audioState() {
   const counts: Record<string, number> = {};
   for (const s of soundLog) counts[s.name] = (counts[s.name] ?? 0) + 1;
-  return { context: AC ? AC.state : 'none', volume, played: counts, recent: soundLog.slice(-20) };
+  return { context: AC ? AC.state : 'none', volume, played: counts, recent: soundLog.slice(-20), music: musicInfo() };
 }

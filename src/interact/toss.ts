@@ -42,6 +42,7 @@ export function tryToss(c: Cook, vx: number, vz: number) {
   tossLog.push(entry); if (tossLog.length > 40) tossLog.shift();
   flying.push({ p, to, t: T + 0.8, entry });
   sfx.whoosh();
+  sfx.toss();
   emit('toss', { by: c, prop: p, to });
   return true;
 }

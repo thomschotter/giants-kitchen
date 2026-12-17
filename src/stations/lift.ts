@@ -19,6 +19,7 @@ export const lift = { y: LIFT.low, held: false, rides: 0, heldBy: null as number
 let body: RAPIER.RigidBody, g: THREE.Group, pad: Pad;
 export const garnish: Prop[] = [];
 const counted = new Set<Cook>();
+let hum = 0;
 
 export function buildLift() {
   // the spice shelf: a sturdy wooden block with a lip, too tall to hop onto
@@ -72,6 +73,9 @@ export function stepLift(dt: number) {
   const target = lift.held ? LIFT.high : LIFT.low;
   const v = lift.held ? LIFT.speed : LIFT.speed * 0.8;
   lift.y += Math.sign(target - lift.y) * Math.min(Math.abs(target - lift.y), v * dt);
+  // a soft motor whirr while it moves
+  hum -= dt;
+  if (Math.abs(lift.y - before) > 1e-4 && hum <= 0) { hum = 0.25; sfx.whirr(lift.held ? 1 : 0.6); }
   if (before < LIFT.high - 0.01 && lift.y >= LIFT.high - 0.01) sfx.clink();
   // a ride counts for each cook who is up there with it at the top (also one who hopped on on the way up)
   if (lift.y <= LIFT.low + 0.01) counted.clear();
